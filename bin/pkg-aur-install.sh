@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # fzf picker over AUR packages via yay.
 set -euo pipefail
 

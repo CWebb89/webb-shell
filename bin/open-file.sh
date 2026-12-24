@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Open a file: switch to the next free workspace, then launch its default
 # app there. Terminal=true handlers (nvim) run in the default terminal at
 # normal size; everything else falls through to gio.

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Hand a coredump to the coding agent for diagnosis.
 #
 #   crash-diagnose.sh            the most recent dump

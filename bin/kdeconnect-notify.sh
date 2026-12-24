@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Mirrors phone notifications onto this desktop.
 #
 # kdeconnectd does NOT show them itself: its notifications plugin registers each

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # shot — the one capture tool for this Hyprland machine. Any project or pi
 # session can call it; every capture target it opens lands on a fresh unused
 # workspace, and the caller's workspace is restored afterwards.

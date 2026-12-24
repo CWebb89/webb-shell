@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Create a standalone web app — writes a .desktop into ~/.local/share/applications
 # so the dynamic Apps list (DesktopEntries) picks it up on the next menu open.
 # Tries to fetch the site icon (apple-touch-icon, then Google favicon fallback).

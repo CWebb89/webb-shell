@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Text off the screen: pick a region, OCR it, put the text on the clipboard.
 #
 # tesseract is installed but its language data is not — Arch ships the engine

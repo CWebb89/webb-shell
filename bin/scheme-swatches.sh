@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Regenerate SchemeSwitcher preview swatches: gathers matugen's real source
 # colors from the wallpaper using every resize filter (each filter emphasizes
 # different regions → a richer candidate pool), then maps the 10 scheme cards

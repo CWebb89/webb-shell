@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Owner of the shell-handled palette: derive an editable palette from the
 # current source, or render every matugen template from a palette file.
 #

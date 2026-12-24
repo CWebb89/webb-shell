@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Summarise coding-agent usage from pi's session logs.
 #
 #   agent-usage.sh    JSON on stdout: lifetime totals, the last 7 active days,

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # USB drive helper for the webb-shell USB popup.
 #
 #   usb-storage.sh list          JSON array describing every USB-attached disk

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Decode a QR code from a selected screen region -> contents on clipboard.
 # Needs: grim, slurp, wl-copy (present) + zbarimg (pacman -S zbar)
 set -u

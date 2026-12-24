@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # webb-shell menu-select: use the menu popup as a picker from scripts.
 # usage: printf 'option1\noption2' | menu-select.sh [prompt]
 # Prints the chosen option line; prints nothing on cancel.

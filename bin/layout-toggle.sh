@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Toggle Hyprland workspace layout between master and dwindle.
 # Works on both the Lua config backend (hl.config eval) and stock
 # Hyprland (keyword); probe at runtime, same as gaps-toggle.sh.

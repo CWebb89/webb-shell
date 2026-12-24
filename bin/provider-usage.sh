@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Provider account data for the shell's agent panel.
 #
 #   provider-usage.sh <provider>    JSON on stdout for that provider's account.

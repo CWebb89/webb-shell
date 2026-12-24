@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Pick a colour from the screen with hyprpicker, copy the hex value and report
 # it. Needs: hyprpicker (pacman) + wl-copy.
 #

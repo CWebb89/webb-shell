@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Transcode a video to a web-friendly MP4: H.264 + AAC with the index up front
 # so it streams and scrubs without a full download. Defaults to the newest
 # screen recording.

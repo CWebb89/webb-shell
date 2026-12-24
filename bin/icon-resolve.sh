@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # icon-resolve.sh — resolve freedesktop icon names to absolute file paths.
 #
 # Quickshell.iconPath(name) hands the name to Qt, whose icon theme is whatever

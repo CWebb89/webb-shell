@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Past commands from fish history; copy the chosen one to the clipboard.
 set -euo pipefail
 

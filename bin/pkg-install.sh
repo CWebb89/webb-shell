@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # fzf picker over every repo package -> pacman install.
 set -euo pipefail
 

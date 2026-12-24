@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Restart the running webb-shell.
 #
 # This delegates to the systemd user unit, which owns the process once

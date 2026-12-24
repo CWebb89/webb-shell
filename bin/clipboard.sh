@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Clipboard history picker: browse past copies, selected item goes back
 # on the clipboard ready to paste. Uses the webb-shell menu as the picker.
 #

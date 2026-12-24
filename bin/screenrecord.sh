@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Screen recording via gpu-screen-recorder (NVENC on NVIDIA; Wayland).
 # Container is MP4 (H.264 + AAC) — the default mp4 audio codec is opus, which most
 # players and editors reject, so audio is forced to AAC.

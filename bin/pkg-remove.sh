@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # fzf picker over installed packages -> pacman remove.
 set -euo pipefail
 

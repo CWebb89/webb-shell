@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Set the shell-drawn wallpaper: records the path for Background.qml and
 # applies matugen colors for image wallpapers. Video wallpapers keep the
 # current color scheme (matugen can't derive colors from a video).

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # webb-shell screenshot — delegates to the repo's own `shot` so there is one
 # capture implementation for every caller. The shell menu IPC and the hypr
 # Print binds both flow through here; the underlying behavior (grim full,

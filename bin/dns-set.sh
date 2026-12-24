@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Point the active NetworkManager connection at a DNS preset, or hand DNS back
 # to DHCP. Writing a system connection needs NetworkManager's polkit
 # authorisation, which the shell's own agent prompts for.

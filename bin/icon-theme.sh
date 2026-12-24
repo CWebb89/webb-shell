@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Apply the GTK icon theme for a matugen mode, keyed by mode in
 # ~/.config/webb-shell/config.json:
 #   "iconTheme": { "dark": "Papirus-Dark", "light": "Papirus" }

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Toggle window gaps: first run hides them (saving current values),
 # second run restores. State lives in /tmp so a reboot re-arms it.
 #

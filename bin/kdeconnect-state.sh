@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # KDE Connect state as JSON, for the shell's phone module.
 #
 #   {"running":true,"devices":[{"id":"…","name":"Galaxy S24 Ultra","type":"phone",

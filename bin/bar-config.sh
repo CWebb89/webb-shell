@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Single writer for the `bar` block of ~/.config/webb-shell/config.json: which
 # modules sit in the bar and in what order, where each module's popup opens, and
 # which tray icons are suppressed.

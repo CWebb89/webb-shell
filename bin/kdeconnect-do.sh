@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # KDE Connect actions kdeconnect-cli does not cover, over the daemon's own
 # D-Bus API.
 #

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # fzf picker over installed AUR packages (yay -Qqm) -> yay remove.
 set -euo pipefail
 

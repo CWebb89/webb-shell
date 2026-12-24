@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Launch the default coding agent in a terminal, optionally with a prompt.
 #
 #   agent-launch.sh              interactive session

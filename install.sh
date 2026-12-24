@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # webb-shell install script — makes this repo runnable on any machine.
 # No symlinks, no fixed paths: it writes per-user config under
 # ~/.config/webb-shell, installs the two user-level helpers the compositor and

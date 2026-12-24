@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Measure download throughput against Cloudflare's speed endpoint and report it
 # as a notification. curl is enough, so no speedtest-cli dependency.
 #

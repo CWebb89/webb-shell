@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Apply a matugen theme system-wide WITHOUT touching the wallpaper: renders
 # every template from the user's real config.toml but with both wallpaper
 # switches forced off (renders colors/gtk/etc, never runs awww). The

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Set defaultAgent in ~/.config/webb-shell/config.json.
 #
 #   agent-default.sh pi     set it directly
