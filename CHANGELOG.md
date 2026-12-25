@@ -5,8 +5,129 @@ All notable changes to webb-shell, oldest release last. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Software Manager now uses a native Rust administrative backend instead of
+  Kitty for package operations.** The unprivileged user service
+  (`webb-backend`) exposes typed operations over the existing session D-Bus
+  interface and forwards them to a restricted root service
+  (`webb-admin`) on the system bus. Install/remove reuse the declarative
+  `packages.json` validation and `/run/webb-package.lock` semantics; rebuild,
+  update and rollback use structured arguments, bounded output and timeouts.
+  Operations have stable ids, states, idempotency tokens and persistent bounded
+  history, so closing the popup or reconnecting the session service recovers
+  status without duplicate mutations.
+- **Administrative authorization stays on the system side.** The system D-Bus
+  policy allows only root ownership and `wheel` callers, and `webb-admin`
+  checks `org.webbshell.Packages.admin` through PolicyKit using the actual
+  D-Bus caller's `system-bus-name` subject. The existing `PolkitPopup` agent
+  handles prompts/cancellation; denied, cancelled, missing-agent and unavailable
+  results are distinct and never mutate state.
+- **Capability reporting covers Arch Linux.** The Arch adapter implements
+  read-only pacman search/installed queries through the same distribution
+  contract and reports NixOS-only generations/rebuild/update/rollback as
+  unavailable; install/remove use pacman without partial upgrades when an admin
+  service is deployed. Arch menu fallbacks remain unchanged. Capabilities now
+  include `selectedPackagesScope` to distinguish declarative selections from
+  explicitly installed packages.
+- **Read-only transaction previews.** The session D-Bus interface adds
+  `PreviewOperation` and `bin/packages.sh preview-operation`; SoftwarePopup
+  shows the preview in a scrollable ConfirmDialog before requesting an
+  operation.
+- **Portable verification gate and tests.** `tools/verify.sh` uses portable
+  `#!/usr/bin/env bash`, discovers `qmllint`/`qs` on NixOS and Arch instead of
+  assuming `/usr/bin/qs`, and Node test fixtures use `#!/bin/sh` stubs with
+  distribution-aware package-guard expectations.
+- **Software Manager operation panel and Activity tab.** The popup shows
+  authorization/running state, bounded plain-text output, terminal errors,
+  recent operation history and a cancel button while awaiting authorization.
+
 ### Fixed
 
+- **Transaction ownership now survives administrative service restarts.** An
+  authorized mutation runs in an independent root `systemd-run` transient
+  worker with a durable fsynced journal under
+  `/var/lib/webb-shell-admin/transactions/`, holding the existing shared
+  package lock for the full execution and recovery window. The admin service
+  hands the open shared-lock descriptor to the worker over a private
+  per-transaction Unix socket before closing its own handle, so the lock stays
+  continuously held across the launcher-to-worker handoff, and requests arriving
+  as the completed worker closes its descriptor briefly retry lock acquisition
+  after a terminal operation instead of reporting a spurious busy state. The worker records
+  bounded progress and durable success/failure/uncertain outcome evidence
+  independently of `webb-packages-admin.service`; if the service is restarted
+  or terminated by a NixOS switch, the worker continues and the restarted
+  service reconciles the journal. Startup/maintenance recovery uses only
+  non-blocking lock probes so a still-running worker cannot deadlock a restarted
+  admin service, while overlapping requests remain rejected as `busy`.
+  Workers that terminate without completion evidence become
+  `interrupted`/`outcome_uncertain` and are never retried automatically.
+  PolicyKit authorization, caller scoping, token idempotency, shared-lock
+  compatibility and Arch/fallback behavior are unchanged.
+- **Package operations can no longer get stuck queued or vanish across service
+  restarts.** A cancellation before the worker starts now reaches a terminal
+  `cancelled` state; accepted operations are durably persisted (serialized
+  snapshot writes, unique temp names, fsync, propagated failures, malformed
+  state quarantined instead of overwritten) before execution. Restart
+  reconciliation uses recorded outcome evidence (`succeeded`/`failed`), marks
+  unknown running work `interrupted`/`outcome_uncertain` and never retries a
+  mutation; post-execution persistence failure is reported as uncertain.
+  Running transaction cancellation stays disabled.
+- **NixOS configuration edits recover safely after interruption.** Package
+  selection changes and flake updates now write durable `.webb-backend-tx/`
+  journals before mutation, preserve file ownership/mode, detect concurrent
+  external changes instead of overwriting them, restore on validation/runtime
+  failure with the journal retained if restore fails, validate the updated
+  `flake.lock` as JSON and retain timestamped lock backups. Interrupted
+  transactions are recovered only by the privileged admin service at startup
+  while holding the shared package lock; the session service does not perform
+  recovery. Selected declarative packages are now explicitly distinguished
+  from applied system packages.
+- **Operation ownership and idempotency are caller-scoped.** Operation records
+  store `callerUid`; reads, active/recent history and cancellation are filtered
+  to the caller (root may see all), and a reused token with a different caller,
+  kind or target fails with `token_conflict` instead of returning another
+  caller's operation. Unique operation IDs use nanoseconds, pid and a
+  collision-checked sequence. PolicyKit and D-Bus policy permissions are
+  unchanged.
+- **Command output handling is bounded and split-safe.** Query collection is
+  bounded while reading instead of after `Command::output()`; operation output
+  is 32 KiB bounded, streamed through a stateful UTF-8/ANSI/CRLF sanitizer for
+  progress callbacks, distinguishes truncated from incomplete output, joins
+  readers with a bounded window and kills timed-out process groups. Live
+  mutation commands (NixOS rebuild/rollback, pacman install/remove) are not
+  interrupted by a timeout kill and report uncertain outcomes accurately.
+- **Arch transactions are previewed and confirmed accurately.** Install preview
+  uses `pacman -S --print --needed`; remove preview uses `-Rs --print` because
+  pacman rejects `--print` with `--nosave`, and explains the actual `-Rns`
+  recursive/no-`.pacsave` effect. No `-Sy`/`-Syu`, partial upgrade or AUR
+  support is added; stale database errors are surfaced without auto-refresh.
+  Search distinguishes no matches from errors, preserves repository identity
+  and fails on truncated output rather than silently dropping results.
+  Explicitly installed packages (`pacman -Qqe`) are labelled separately from
+  the full installed set.
+- **PackageService survives lost responses and service interruptions.** Request
+  tokens are retained across lost/malformed responses so retries reuse the
+  same idempotency token; definite rejections clear pending state. Polling uses
+  bounded exponential backoff (750 ms–3 s), terminal immediate responses
+  refresh history/selections, history and the last result are retained while
+  the admin service is unavailable, and the UI distinguishes an unconfirmed
+  pending request from the previous result and search errors from empty
+  results.
+- **QML package validation accepts Arch and NixOS names.** Client-side checks
+  allow Arch names with `+`/`@` and nested Nix attributes; backend validation
+  stays authoritative.
+- **The Wi-Fi panel disconnects and reconnects to another network reliably.**
+  Scanning now commits one complete list per poll instead of mutating the old
+  rows in place, so a disconnected network stops reporting itself as `inUse`
+  when its signal does not improve, and vanished networks drop out. Disconnect
+  targets the connected Wi-Fi device (`nmcli device disconnect`) instead of
+  looking up a connection profile by SSID — the profile name need not match the
+  SSID — and clears the stale link state before the rescan. The password bar's
+  Connect button and Enter key were calling `submitPass()` unqualified from
+  outside `passBar`, throwing `ReferenceError`; both now call
+  `passBar.submitPass()`, and a successful connect no longer leaves the
+  password bar open.
 - **An image in the clipboard history pastes as an image again.**
   `bin/clipboard.sh` handed `cliphist decode` output straight to `wl-copy` with
   no type, so the image entries in a 750-entry history came back as binary text.

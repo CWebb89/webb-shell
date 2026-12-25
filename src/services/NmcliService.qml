@@ -35,12 +35,19 @@ QtObject {
     }
 
     // ── Scan process ─────────────────────────────────────────
+    // Each scan is built into a scratch list and committed on exit, so networks
+    // that vanished disappear, and a disconnect clears every inUse flag instead
+    // of leaving the old active row true whenever its signal did not improve.
+    property var _scanNets: []
+    property bool _rescanQueued: false
+
     property var scanProc: Process {
         command: ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"]
         running: false
         stdout: SplitParser {
             onRead: function(line) {
                 var t = line.trim()
+                var i, idx, cur, nextSignal
                 if (t === "") return
                 var parts = root.splitTerse(t)
                 if (parts.length < 4) return
@@ -53,47 +60,64 @@ QtObject {
                 var signal = parseInt(signalStr) || 0
                 var secured = security !== "" && security !== "--"
 
-                var nets = root.networks.slice()
-                var found = false
-                for (var i = 0; i < nets.length; i++) {
-                    if (nets[i].ssid === ssid) {
-                        if (inUse || signal > nets[i].signal)
-                            nets[i] = { ssid: ssid, signal: signal, secured: secured, inUse: inUse }
-                        found = true; break
+                var nets = root._scanNets
+                idx = -1
+                for (i = 0; i < nets.length; i++) {
+                    if (nets[i].ssid === ssid) { idx = i; break }
+                }
+                if (idx === -1) {
+                    nets.push({ ssid: ssid, signal: signal, secured: secured, inUse: inUse })
+                } else {
+                    cur = nets[idx]
+                    nextSignal = cur.signal
+                    if (inUse) nextSignal = signal
+                    else if (!cur.inUse && signal > cur.signal) nextSignal = signal
+                    nets[idx] = {
+                        ssid: ssid,
+                        signal: nextSignal,
+                        secured: cur.secured || secured,
+                        inUse: cur.inUse || inUse
                     }
                 }
-                if (!found)
-                    nets.push({ ssid: ssid, signal: signal, secured: secured, inUse: inUse })
-
-                nets.sort(function(a, b) {
-                    if (a.inUse) return -1
-                    if (b.inUse) return 1
-                    return b.signal - a.signal
-                })
-                root.networks = nets
-
-                var active = null
-                for (var j = 0; j < nets.length; j++) {
-                    if (nets[j].inUse) { active = nets[j]; break }
-                }
-                root.activeSsid = active ? active.ssid : ""
-
-                // feed the strength graph with the connected network's signal
-                if (active) {
-                    var hist = root.signalHistory.slice()
-                    hist.push(active.signal)
-                    if (hist.length > 40) hist.shift()
-                    root.signalHistory = hist
-                } else if (root.signalHistory.length > 0) {
-                    root.signalHistory = []
-                }
+                root._scanNets = nets
             }
         }
-        onStarted: root.scanning = true
+        onStarted: {
+            root.scanning = true
+            root._scanNets = []
+        }
         onExited: {
+            var j, active, hist
             root.scanning = false
-            if (root.activeSsid !== "")
+            var nets = root._scanNets.slice()
+            nets.sort(function(a, b) {
+                if (a.inUse !== b.inUse) return a.inUse ? -1 : 1
+                return b.signal - a.signal
+            })
+            root.networks = nets
+
+            active = null
+            for (j = 0; j < nets.length; j++) {
+                if (nets[j].inUse) { active = nets[j]; break }
+            }
+            root.activeSsid = active ? active.ssid : ""
+
+            if (active) {
+                hist = root.signalHistory.slice()
+                hist.push(active.signal)
+                if (hist.length > 40) hist.shift()
+                root.signalHistory = hist
                 refreshDetails()
+            } else {
+                if (root.signalHistory.length > 0)
+                    root.signalHistory = []
+                clearDetails()
+            }
+
+            if (root._rescanQueued) {
+                root._rescanQueued = false
+                scanProc.running = true
+            }
         }
     }
 
@@ -104,6 +128,7 @@ QtObject {
     // read the secret from stdin, and this nmcli has no --passwd-file.
     property string _pendingSsid: ""
     property string _pendingPassword: ""
+    property string _connectSsid: ""
 
     property var connectProc: Process {
         command: []
@@ -112,7 +137,7 @@ QtObject {
         stderr: StdioCollector { onStreamFinished: root._connectErrText = text }
         onStarted: {
             root.connecting = true
-            root.connectingSsid = root._pendingSsid
+            root.connectingSsid = root._connectSsid
             root.connectError = ""
             root._connectErrText = ""
             if (root._pendingPassword !== "") {
@@ -210,10 +235,20 @@ QtObject {
     }
 
     // ── Disconnect process ─────────────────────────────────
+    // Disconnect the device rather than a profile named by SSID: the active
+    // NetworkManager connection name need not equal the SSID (renamed or
+    // externally created profiles), and connection down <ssid> then fails.
     property var discProc: Process {
         command: []
         running: false
-        onExited: { Delay.run(1000, function() { rescan() }) }
+        onExited: function(exitCode) {
+            if (exitCode === 0) {
+                clearLinkState()
+                Delay.run(300, function() { rescan() })
+            } else {
+                Delay.run(1000, function() { rescan() })
+            }
+        }
     }
 
     // ── Public API ───────────────────────────────────────────
@@ -232,12 +267,14 @@ QtObject {
     }
 
     function rescan() {
-        scanProc.running = false
+        if (scanProc.running) { root._rescanQueued = true; return }
+        root._rescanQueued = false
         scanProc.running = true
     }
 
     function connectTo(ssid, password) {
-        root._pendingSsid = ssid
+        root._connectSsid = ssid
+        root._pendingSsid = ""
         root._pendingPassword = password || ""
         connectProc.command = root._pendingPassword !== ""
             ? ["nmcli", "--ask", "device", "wifi", "connect", ssid]
@@ -246,12 +283,35 @@ QtObject {
         connectProc.running = true
     }
 
+    function clearDetails() {
+        root.ipAddress = ""
+        root.gateway = ""
+        root.dns = ""
+        root.macAddress = ""
+        root.interfaceName = ""
+    }
+
+    function clearLinkState() {
+        var nets = root.networks.slice()
+        var i
+        for (i = 0; i < nets.length; i++)
+            nets[i] = { ssid: nets[i].ssid, signal: nets[i].signal,
+                        secured: nets[i].secured, inUse: false }
+        root.networks = nets
+        root.activeSsid = ""
+        root.signalHistory = []
+        clearDetails()
+    }
+
     function disconnect() {
-        if (root.activeSsid !== "") {
-            discProc.command = ["nmcli", "connection", "down", root.activeSsid]
-            discProc.running = false
-            discProc.running = true
-        }
+        if (root.activeSsid === "") return
+        discProc.command = ["sh", "-c",
+            "dev=$(nmcli -t -f DEVICE,TYPE,STATE device status "
+            + "| grep -m1 -E ':wifi:connected$' | cut -d: -f1); "
+            + "[ -z \"$dev\" ] && exit 0; "
+            + "exec nmcli device disconnect \"$dev\""]
+        discProc.running = false
+        discProc.running = true
     }
 
     function refreshDetails() {

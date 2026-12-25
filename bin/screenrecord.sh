@@ -23,17 +23,16 @@ start_rec() {
     nohup gpu-screen-recorder -w screen -f 60 -c mp4 -a default_output -ac aac -o "$FILE" >/dev/null 2>&1 &
   fi
   sleep 1.2
-  if recording; then
-    notify-send "Recording started" "Saving to $FILE"
-  else
+  # No success toast on purpose: it would be captured inside the recording.
+  if ! recording; then
     notify-send -u critical "Recording failed" "gpu-screen-recorder exited immediately"
   fi
 }
 
 stop_rec() {
-  recording || { notify-send "No recording running"; return 0; }
+  recording || return 0
+  # No toast here either: the stop path is still on screen in the video.
   pkill -SIGINT -f 'gpu-screen-recorder'
-  notify-send "Recording saved" "Check ~/pictures/videos/Recordings/"
 }
 
 case "$MODE" in

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # webb-shell verification gate — the AGENTS.md command list as one command.
 # Blocking (any failure exits 1): qmllint errors, shell syntax, every node
 # test. Advisory: the same qmllint pass with warnings VISIBLE — a --silent
@@ -22,11 +22,28 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 export REPO
 
-QMLINT="$(command -v qmllint 2>/dev/null || echo qmllint)"
+QMLINT=""
 if [ -x /usr/lib/qt6/bin/qmllint ]; then
   QMLINT=/usr/lib/qt6/bin/qmllint
+elif command -v qmllint >/dev/null 2>&1; then
+  QMLINT="$(command -v qmllint)"
+elif [ -x /run/current-system/sw/bin/qmllint ]; then
+  QMLINT=/run/current-system/sw/bin/qmllint
+else
+  QMLINT=qmllint
 fi
 export QMLINT
+
+QS_BIN="${QS_BIN:-$(command -v qs 2>/dev/null || true)}"
+if [ -z "$QS_BIN" ]; then
+  for candidate in /usr/bin/qs /usr/lib/qt6/bin/qs /run/current-system/sw/bin/qs; do
+    if [ -x "$candidate" ]; then
+      QS_BIN="$candidate"
+      break
+    fi
+  done
+fi
+export QS_BIN
 
 fail=0
 fail_step() { printf '%s\n' "$1" | sed 's/^/      /'; }
@@ -52,17 +69,23 @@ check "shell syntax" bash -c 'bash -n install.sh portabilize.sh bin/*.sh bin/web
 # The systemd unit is the shell's launch path, and it is the one artifact whose
 # breakage costs a login rather than a restart. Rendered to a temp dir because
 # the checked-in copy still carries the @QS@ / @REPO@ placeholders.
-check "systemd unit" bash -c '
-  d="$(mktemp -d)"; t="$d/webb-shell.service"
-  sed -e "s|@QS@|/usr/bin/qs|g" -e "s|@REPO@|$REPO|g" "$REPO/systemd/webb-shell.service" > "$t"
-  out="$(systemd-analyze --user verify "$t" 2>&1)"; rc=$?
-  rm -rf "$d"
-  if [ -n "$out" ]; then
-    printf "%s\n" "$out"
-    exit 1
-  fi
-  exit $rc
-'
+if [ -z "$QS_BIN" ]; then
+  printf 'FAIL  %-18s\n' "systemd unit"
+  fail_step "qs binary not found (set QS_BIN or add qs to PATH)"
+  fail=1
+else
+  check "systemd unit" bash -c '
+    d="$(mktemp -d)"; t="$d/webb-shell.service"
+    sed -e "s|@QS@|$QS_BIN|g" -e "s|@REPO@|$REPO|g" "$REPO/systemd/webb-shell.service" > "$t"
+    out="$(systemd-analyze --user verify "$t" 2>&1)"; rc=$?
+    rm -rf "$d"
+    if [ -n "$out" ]; then
+      printf "%s\n" "$out"
+      exit 1
+    fi
+    exit $rc
+  '
+fi
 
 # Every path in the repo resolves from $HOME, Quickshell.shellDir or ShellConfig.
 # A literal /home/<user> works on exactly one machine, so the development box's

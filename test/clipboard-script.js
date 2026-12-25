@@ -57,7 +57,7 @@ function run(historySize, mime = 'text/plain') {
   }
 }
 
-stub('cliphist', `#!/bin/bash
+stub('cliphist', `#!/bin/sh
 case "\${1:-}" in
   list) for i in $(seq 1 "\${STUB_HISTORY:-0}"); do printf '%s\\tentry-%s\\n' "$i" "$i"; done ;;
   decode) id="\${2:-}"; [ -n "$id" ] || read -r id; printf 'DECODED-%s\\n' "$id" ;;
@@ -67,17 +67,17 @@ esac
 // Captures what the picker was handed and returns the first line, exactly as
 // bin/menu-select.sh does once the popup closes. awk counts records rather than
 // newlines, so the list's unterminated last line is not lost.
-stub('menu-select.sh', `#!/bin/bash
+stub('menu-select.sh', `#!/bin/sh
 input=$(cat)
 printf '%s' "$input" | awk 'END { print NR }' > "$STUB_SEEN"
 printf '%s\\n' "$(printf '%s' "$input" | head -1)"
 `)
 
-stub('file', `#!/bin/bash
+stub('file', `#!/bin/sh
 printf '%s\\n' "\${STUB_MIME:-text/plain}"
 `)
 
-stub('wl-copy', `#!/bin/bash
+stub('wl-copy', `#!/bin/sh
 printf '%s' "$*" > "$STUB_ARGS"
 cat > "$STUB_CAPTURE"
 `)

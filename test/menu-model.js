@@ -67,8 +67,19 @@ assert.ok(exprs.filter(e => String(e).startsWith('pkg_has')).length > 0, 'catalo
 assert.strictEqual(exprs.filter((e, i) => exprs.indexOf(e) !== i).length, 0, 'guard expressions unique')
 
 const prelude = M.guardPrelude()
-const pacman = execFileSync('bash', ['-c', prelude + 'pkg_has pacman && echo yes || echo no']).toString().trim()
-assert.strictEqual(pacman, 'yes', 'pkg_has resolves an installed package')
+const osRelease = fs.existsSync('/etc/os-release') ? fs.readFileSync('/etc/os-release', 'utf8') : ''
+const osId = (osRelease.match(/^ID=(.*)$/m) || [])[1]
+const osName = String(osId || '').replace(/^"|"$/g, '')
+if (osName === 'arch') {
+  const pacman = execFileSync('bash', ['-c', prelude + 'pkg_has pacman && echo yes || echo no']).toString().trim()
+  assert.strictEqual(pacman, 'yes', 'pkg_has resolves an installed package on Arch')
+} else {
+  const pacman = execFileSync('bash', ['-c', prelude + 'pkg_has pacman && echo yes || echo no']).toString().trim()
+  assert.strictEqual(pacman, 'no', 'pkg_has does not query pacman on non-Arch systems')
+  const nixos = execFileSync('bash', ['-c', prelude + 'is_nixos && echo yes || echo no']).toString().trim()
+  if (osName === 'nixos')
+    assert.strictEqual(nixos, 'yes', 'is_nixos detects NixOS')
+}
 const absent = execFileSync('bash', ['-c', prelude + 'pkg_has definitely-not-a-package-xyz && echo yes || echo no']).toString().trim()
 assert.strictEqual(absent, 'no', 'pkg_has rejects a missing package')
 

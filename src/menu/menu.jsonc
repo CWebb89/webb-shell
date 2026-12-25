@@ -84,7 +84,7 @@
       "system.windows.layout": {"icon":"\uf0db","label":"Toggle Layout","description":"master / dwindle","action":"@shellDir@/bin/layout-toggle.sh"},
       "system.windows.gaps": {"icon":"\uf07e","label":"Toggle Gaps","description":"hide / show window gaps","action":"@shellDir@/bin/gaps-toggle.sh"},
     "system.update": {"icon":"\uf021","label":"Update","description":"System updates and restarts"},
-      "system.update.sys": {"icon":"\uf019","label":"System Update · pacman -Syu","action":"kitty --hold -e bash -lc 'sudo pacman -Syu'"},
+      "system.update.sys": {"icon":"\uf019","label":"System Update \u00b7 pacman -Syu","action":"kitty --hold -e bash -lc 'sudo pacman -Syu'","when":"is_arch"},
       "system.update.audio": {"icon":"\uf001","label":"Restart Audio","description":"pipewire + wireplumber","action":"systemctl --user restart pipewire pipewire-pulse wireplumber"},
       "system.update.wifi": {"icon":"\uDB81\uDDDC","label":"Restart Wi-Fi","description":"NetworkManager + iwd","action":"systemctl restart NetworkManager iwd"},
       "system.update.bt": {"icon":"\uf294","label":"Restart Bluetooth","description":"bluetoothd","action":"systemctl restart bluetooth"},
@@ -172,7 +172,19 @@
 
   // Software — install catalogue plus fzf pickers for removal.
   "software": {"icon":"\uf019","label":"Software","description":"Package management"},
-    "software.install": {"icon":"\uf019","label":"Install","description":"Add software via pacman"},
+
+    "software.manager": {"icon":"","label":"Software Manager","description":"Browse and manage NixOS packages","when":"is_nixos","action":"qs -p @shellDir@ ipc call packages open"},
+
+    "software.nixos": {"icon":"\uf019","label":"NixOS","description":"Declarative package management","when":"is_nixos"},
+      "software.nixos.search": {"icon":"\uf002","label":"Search Packages","description":"Search pinned Nixpkgs","when":"is_nixos","action":"kitty --hold -e '@shellDir@/bin/nixos/picker.sh' search"},
+      "software.nixos.install": {"icon":"\uf019","label":"Add Package","description":"Select a declarative package","when":"is_nixos","action":"kitty --hold -e '@shellDir@/bin/nixos/picker.sh' install"},
+      "software.nixos.remove": {"icon":"\uf014","label":"Remove Package","description":"Remove a managed package","when":"is_nixos","action":"kitty --hold -e '@shellDir@/bin/nixos/picker.sh' remove"},
+      "software.nixos.installed": {"icon":"\uf03a","label":"Selected Packages","description":"Packages managed by Webb-shell","when":"is_nixos","action":"kitty --hold -e '@shellDir@/bin/nixos/installed.sh'"},
+      "software.nixos.rebuild": {"icon":"\uf021","label":"Rebuild System","description":"Apply the NixOS configuration","when":"is_nixos","action":"kitty --hold -e '@shellDir@/bin/nixos/rebuild.sh'"},
+      "software.nixos.update": {"icon":"\uf019","label":"Update Flake","description":"Update pinned flake inputs","when":"is_nixos","action":"kitty --hold -e '@shellDir@/bin/nixos/update.sh'"},
+      "software.nixos.generations": {"icon":"\uf1da","label":"System Generations","description":"View previous system configurations","when":"is_nixos","action":"kitty --hold -e '@shellDir@/bin/nixos/generations.sh'"},
+      "software.nixos.rollback": {"icon":"\uf0e2","label":"Rollback System","description":"Activate the previous generation","when":"is_nixos","action":"kitty --hold -e '@shellDir@/bin/nixos/rollback.sh'"},
+    "software.install": {"icon":"\uf019","label":"Install","description":"Add software via pacman","when":"is_arch"},
       "software.install.pacman": {"icon":"\uf02d","label":"Pacman","description":"Browse repo packages (fzf picker)","action":"kitty -e @shellDir@/bin/pkg-install.sh"},
       "software.install.aur": {"icon":"\uf09c","label":"AUR","description":"fzf picker (needs yay)","action":"kitty -e @shellDir@/bin/pkg-aur-install.sh"},
       "software.install.pi": {"icon":"\uf544","label":"Install Pi Agent","description":"Coding agent · pi.dev/install.sh","when":"! command -v pi >/dev/null","action":"kitty --hold -e bash -lc 'curl -fsSL https://pi.dev/install.sh | sh'"},
@@ -229,7 +241,7 @@
         "software.install.dev.dotnet": {"icon":"\uf121","label":".NET","disabled":"[[ -d $HOME/.local/share/mise/installs/dotnet ]] || pkg_has dotnet-sdk","checked":"[[ -d $HOME/.local/share/mise/installs/dotnet ]] || pkg_has dotnet-sdk","action":"kitty --hold -e sudo pacman -S --needed dotnet-sdk"},
         "software.install.dev.ocaml": {"icon":"\uf121","label":"OCaml","disabled":"[[ -d $HOME/.local/share/mise/installs/ocaml ]] || pkg_has ocaml","checked":"[[ -d $HOME/.local/share/mise/installs/ocaml ]] || pkg_has ocaml","action":"kitty --hold -e sudo pacman -S --needed ocaml"},
         "software.install.dev.clojure": {"icon":"\uf121","label":"Clojure","disabled":"[[ -d $HOME/.local/share/mise/installs/clojure ]] || pkg_has clojure","checked":"[[ -d $HOME/.local/share/mise/installs/clojure ]] || pkg_has clojure","action":"kitty --hold -e sudo pacman -S --needed clojure"},
-    "software.uninstall": {"icon":"\uf014","label":"Uninstall","description":"Remove packages via pacman"},
+    "software.uninstall": {"icon":"\uf014","label":"Uninstall","description":"Remove packages via pacman","when":"is_arch"},
       "software.uninstall.pacman": {"icon":"\uf02d","label":"Pacman","description":"fzf multi-select over installed packages","action":"kitty -e @shellDir@/bin/pkg-remove.sh"},
       "software.uninstall.aur": {"icon":"\uf09c","label":"AUR","description":"fzf picker (needs yay)","action":"kitty -e @shellDir@/bin/pkg-aur-remove.sh"},
 

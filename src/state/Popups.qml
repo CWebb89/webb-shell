@@ -7,6 +7,7 @@ QtObject {
     property bool glanceOpen: false
     property bool wallpaperOpen: false
     property bool clockOpen: false
+    property bool softwareOpen: false
     property bool menuOpen: false
     property string menuRoute: ""
     property bool lockOpen: false
@@ -49,7 +50,7 @@ QtObject {
     // menu/keybinds/history overlay and the dmenu palette; closeAll() closes it
     // only when no dmenu session is live, since dropping a live session here
     // would skip writeResult() and hang the calling script.
-    readonly property var exclusiveKeys: ["wallpaperOpen", "clockOpen",
+    readonly property var exclusiveKeys: ["softwareOpen", "wallpaperOpen", "clockOpen",
                                           "glanceOpen", "audioOpen", "wifiOpen", "btOpen",
                                           "systemMonitorOpen", "findOpen",
                                           "schemeOpen", "reminderOpen", "notifOpen",

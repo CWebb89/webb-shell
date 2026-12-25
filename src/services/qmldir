@@ -16,3 +16,4 @@ singleton IconResolver 1.0 IconResolver.qml
 singleton UsbStorage 1.0 UsbStorage.qml
 singleton AgentUsage 1.0 AgentUsage.qml
 singleton KdeConnect 1.0 KdeConnect.qml
+singleton PackageService 1.0 PackageService.qml

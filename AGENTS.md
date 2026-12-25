@@ -28,6 +28,7 @@ Personal Quickshell 0.3.2 shell for Hyprland (Arch package `quickshell` 0.3.2-1)
   (the autostart shim over the unit, to `~/.local/bin/webb-shell`). The repo copy
   is canonical — edit it there and re-run `install.sh`, or the two drift.
 - `systemd/`: the shell's launch path as a versioned user unit. `install.sh` renders it into `~/.config/systemd/user/` with the quickshell binary and this checkout filled in; the unit owns the process, so a crash restarts it and nothing else may start a second one. `~/.local/bin/webb-shell` always delegates to it; `bin/restart.sh` does too once `install.sh` has written the unit, and otherwise falls back to restarting this checkout only.
+- `backend/`: Rust crate for the software-management backend. `webb-backend` is the unprivileged session D-Bus service (`org.webbshell.Packages`); `webb-admin` is the root system service (`org.webbshell.PackagesAdmin`) that enforces the restricted API, PolicyKit action `org.webbshell.Packages.admin`, shared `/run/webb-package.lock` and bounded operation state. The NixOS module builds the vetted copy at `/etc/nixos/packages/webb-backend`; keep it in sync with `backend/` before rebuilding. See `docs/SOFTWARE-MANAGER.md` for the D-Bus contract, authorization mapping, capability matrix and backup/restore notes.
 - `tools/`: repository-level gates, currently just `verify.sh`, the one-command check below.
 - `test/`: node tests for the pure-JS models and the shell-script pipelines.
 - `docs/`: `OTHER-PC.md` (fresh-machine runbook) and `screenshots/` (the README gallery and how it was captured).
@@ -121,6 +122,12 @@ removing the `singleton` keyword), and a bare `qmllint` can be Qt5's from
 `qt5-declarative`, which exits 255 with no output on every Qt6 file. The Qt6 tool
 ships in `/usr/lib/qt6/bin` and is not on a non-login `PATH`. `verify.sh` encodes
 both rules; details in `AGENTS-REFERENCE.md` → qmllint quirks.
+
+Rust backend checks (formatting, linting and tests) run from the crate itself; do not confuse the session service's read-only search/generations checks with the administrative service's authorization and operation tests:
+
+```bash
+cargo test --manifest-path backend/Cargo.toml
+```
 
 `quickshell -p .` is a nonterminating visual smoke run, not a pass/fail check. It creates a second shell with duplicate layer surfaces. When runtime validation is necessary:
 

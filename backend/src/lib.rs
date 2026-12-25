@@ -1,0 +1,10 @@
+pub mod admin;
+pub mod arch;
+pub mod authorization;
+pub mod backend;
+pub mod nixos;
+pub mod operations;
+pub mod os;
+pub mod packages;
+pub mod process;
+pub mod transaction;

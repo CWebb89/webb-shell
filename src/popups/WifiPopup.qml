@@ -490,7 +490,7 @@ PanelWindow {
                             color: Colors.textPrimary
                             font.pixelSize: 12; font.family: Type.family
                             echoMode: TextInput.Password
-                            onAccepted: submitPass()
+                            onAccepted: passBar.submitPass()
                         }
                     }
 
@@ -505,7 +505,7 @@ PanelWindow {
                         label: "Connect"
                         variant: "accent"
                         enabled: passField.text.length > 0
-                        onClicked: submitPass()
+                        onClicked: passBar.submitPass()
                     }
 
                     function submitPass() {

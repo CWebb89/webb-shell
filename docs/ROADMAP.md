@@ -306,6 +306,7 @@ Larger, or invisible until something else needs them.
 | 30 | Screen time | 1 day | planned |
 | 31 | Gaming mode | ½ day | planned |
 | 32 | Dock | 2 days | planned |
+| 33 | Software Manager native backend | shipped | 3 milestones |
 
 ### 23. Settings window
 
@@ -369,6 +370,25 @@ the bar, holds off `IdleState` locking, and routes notifications to history only
 `ToplevelManager` gives focus and close; icon-to-app matching (`.desktop`
 `StartupWMClass` ↔ Hyprland `class`) is the fiddly part. Build item 18 first and
 re-evaluate — the master layout and `gaps_out = 8` leave little horizontal room.
+
+### 33. Software Manager native backend
+
+Shipped across Phases 74–75, then stabilized across three milestones.
+`backend/` contains the unprivileged session service and the restricted root
+administration service, with PolicyKit `org.webbshell.Packages.admin`
+authorization (root/wheel `auth_admin`/`auth_admin_keep`, unchanged),
+shared `/run/webb-package.lock` locking, caller-scoped operation ownership,
+durable ordered state, bounded persistent history/recovery evidence and the
+existing `PolkitPopup` agent. `PackageService`/SoftwarePopup use it for
+install, remove, rebuild, update, rollback and read-only transaction previews
+without Kitty. NixOS edits are journaled with metadata-preserving recovery and
+flake-lock backups; Arch reports only its supported capabilities, labels
+explicitly installed packages separately from the declarative selection, uses
+bounded search, `--print` transaction previews and never auto-refreshes the
+database or performs partial/full upgrades. The contract, operation states,
+recovery semantics, permissions, capability matrix, deployment/backup/restore
+procedure for both distributions and pending live checks are recorded in
+`docs/SOFTWARE-MANAGER.md`.
 
 ---
 

@@ -37,7 +37,7 @@ function theme(name, directories, inherits) {
 // A stub so the gsettings path can be exercised; the script prefers an explicit
 // --theme, which is what the tests that care about the tree pass.
 fs.writeFileSync(path.join(bins, 'gsettings'),
-  `#!/bin/bash\necho "'\${STUB_ICON_THEME:-hicolor}'"\n`, { mode: 0o755 })
+  `#!/bin/sh\necho "'\${STUB_ICON_THEME:-hicolor}'"\n`, { mode: 0o755 })
 
 function run(args, extraEnv) {
   let out = ''

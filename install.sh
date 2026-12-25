@@ -302,7 +302,7 @@ if [ "$INSTALL_PACKAGES" -eq 1 ]; then
     cliphist cmake discord dmidecode eza fd fish fzf gimp git
     gnome-disk-utility gpu-screen-recorder grim gst-plugin-pipewire gtk4 htop
     hyprland inotify-tools iwd jq kitty kvantum kvantum-qt5 libpulse
-    luarocks matugen mpv mpv-mpris nano neovim network-manager-applet networkmanager npm
+    luarocks localsend matugen mpv mpv-mpris nano neovim network-manager-applet networkmanager npm
     nwg-look otf-font-awesome pavucontrol-qt pipewire pipewire-alsa pipewire-jack
     pipewire-pulse playerctl polkit-kde-agent power-profiles-daemon python-pillow
     qt5-wayland qt5ct qt6-doc qt6-examples qt6-networkauth qt6-positioning
@@ -312,7 +312,7 @@ if [ "$INSTALL_PACKAGES" -eq 1 ]; then
     ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-material-symbols-variable
     typescript-language-server ufw uv uwsm vim wget wireplumber
     wl-clipboard xdg-desktop-portal-hyprland xdg-utils yazi zbar zoxide
-    zram-generator
+    zram-generator 
   )
   sudo pacman -S --needed --noconfirm "${MACHINE_PKGS[@]}"
 

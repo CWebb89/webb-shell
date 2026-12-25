@@ -535,4 +535,78 @@ ShellRoot {
             BarModules.hide("menuOpen")
         }
     }
+
+    IpcHandler {
+        target: "packages"
+
+        function toggle(): void {
+            if (Popups.lockOpen || Popups.dmenuSelectionFile !== "")
+                return
+
+            Popups.toggleExclusive("softwareOpen")
+        }
+
+        function open(): void {
+            if (Popups.lockOpen || Popups.dmenuSelectionFile !== "")
+                return
+
+            Popups.closeAll()
+            Popups.softwareOpen = true
+        }
+
+        function close(): void {
+            Popups.softwareOpen = false
+        }
+
+
+        function search(query: string): void {
+            if (Popups.lockOpen)
+                return
+
+            PackageService.search(query)
+        }
+
+        function refresh(): void {
+            PackageService.refresh()
+        }
+
+        function status(): string {
+            return JSON.stringify({
+                os: PackageService.os,
+                backend: PackageService.backend,
+                transport: PackageService.transport,
+                supported: PackageService.supported,
+                declarative: PackageService.declarative,
+                adminAvailable: PackageService.adminAvailable,
+                operations: PackageService.operations,
+                searching: PackageService.searching,
+                resultCount: PackageService.resultCount,
+                installedCount: PackageService.installedCount,
+                generations: PackageService.generations.length,
+                operationRunning: PackageService.operationRunning,
+                operationStatusError: PackageService.operationStatusError,
+                activeOperation: PackageService.activeOperation,
+                lastOperation: PackageService.lastOperation,
+                error: PackageService.error
+            })
+        }
+
+        function operation(): string {
+            return JSON.stringify(PackageService.currentOperation)
+        }
+
+        function history(): string {
+            return JSON.stringify(PackageService.operationHistory)
+        }
+
+        function results(): string {
+            return JSON.stringify(PackageService.results)
+        }
+
+        function installed(): string {
+            return JSON.stringify(PackageService.installed)
+        }
+    }
+
+    SoftwarePopup {}
 }
