@@ -1,0 +1,17 @@
+[Unit]
+Description=Webb-shell package administration backend
+After=dbus.service polkit.service
+Wants=dbus.service
+
+[Service]
+Type=dbus
+BusName=org.webbshell.PackagesAdmin
+Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
+ExecStart=/usr/bin/webb-admin
+Restart=on-failure
+RestartSec=3
+StateDirectory=webb-shell-admin
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

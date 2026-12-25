@@ -1,0 +1,40 @@
+# Native Arch package recipe for the Webb-shell Rust backend.
+#
+# Build from a clean checkout of this repository:
+#   (cd packaging/arch && makepkg --cleanbuild --force)
+# The recipe reads ../../backend so it packages the exact committed backend.
+pkgname=webb-shell-backend
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Rust Software Manager backend and administrative service for Webb-shell"
+arch=('x86_64')
+url="https://github.com/CWebb89/webb-shell"
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'pacman' 'dbus' 'polkit' 'systemd')
+makedepends=('cargo' 'rust')
+source=("webb-packages-admin.service"
+        "webb-backend.service")
+sha256sums=('18e3284f476e658a0d824f741f96f8e6b2e4bf560f4291c9e7d98449dacf6729'
+            'a26933c1d052309170b60597fb66848ad1246e592e472ae580ebe6aa899c1823')
+install=webb-shell-backend.install
+
+build() {
+  local repo_root="$startdir/../.."
+  CARGO_TARGET_DIR="$srcdir/target" cargo build --release --locked \
+    --manifest-path "$repo_root/backend/Cargo.toml"
+}
+
+package() {
+  local repo_root="$startdir/../.."
+  install -Dm755 "$srcdir/target/release/webb-backend" "$pkgdir/usr/bin/webb-backend"
+  install -Dm755 "$srcdir/target/release/webb-admin" "$pkgdir/usr/bin/webb-admin"
+  install -Dm644 "$repo_root/backend/policies/org.webbshell.PackagesAdmin.conf" \
+    "$pkgdir/usr/share/dbus-1/system.d/org.webbshell.PackagesAdmin.conf"
+  install -Dm644 "$repo_root/backend/policies/org.webbshell.Packages.policy" \
+    "$pkgdir/usr/share/polkit-1/actions/org.webbshell.Packages.policy"
+  install -Dm644 "$srcdir/webb-packages-admin.service" \
+    "$pkgdir/usr/lib/systemd/system/webb-packages-admin.service"
+  install -Dm644 "$srcdir/webb-backend.service" \
+    "$pkgdir/usr/lib/systemd/user/webb-backend.service"
+  install -Dm644 "$repo_root/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

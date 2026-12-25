@@ -1,0 +1,15 @@
+[Unit]
+Description=Webb-shell Rust Backend
+After=dbus.socket
+
+[Service]
+Type=dbus
+BusName=org.webbshell.Packages
+Environment="PATH=/usr/local/bin:/usr/bin:/bin"
+ExecStart=/usr/bin/webb-backend
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
