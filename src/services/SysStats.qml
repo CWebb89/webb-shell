@@ -34,8 +34,9 @@ QtObject {
     property real diskTotal: 0
     property real diskUsed: 0
     property real diskUsedPct: 0
-    // CPU label from config.json; GPU name is auto-detected from nvidia-smi
-    // (real model), falling back to config for AMD.
+    // CPU label from config.json; GPU name is auto-detected in gpuProc:
+    // Intel when an i915/xe card exists (hybrid or Intel-only), otherwise
+    // nvidia-smi's model name, falling back to config for AMD.
     readonly property string cpuName: ShellConfig.cpuName
     property string gpuName: ShellConfig.gpuName
 
@@ -155,23 +156,40 @@ QtObject {
     }
 
     property var gpuProc: Process {
-        // nvidia-smi when present; amdgpu falls back to its hwmon edge sensor
-        // and outputs degrees by dividing the millidegree raw value in bash;
-        // Intel emits its own five-field line.
+        // Report whichever GPU is in use. An i915/xe DRM card means the iGPU
+        // is present and (in hybrid mode) driving the display, so its sysfs is
+        // the default. A present NVIDIA GPU is reported through nvidia-smi
+        // only while it is actually awake (active/resuming), or when there is
+        // no Intel card at all (discrete mode). Never query nvidia-smi against
+        // a suspended dGPU: the query itself wakes it out of runtime D3cold,
+        // so an idle Quadro stays suspended while the monitor follows it back
+        // to Intel once whatever used it exits and it suspends again.
         command: ["bash", "-c",
-            "if command -v nvidia-smi >/dev/null 2>&1; then " +
-            "nvidia-smi --query-gpu=temperature.gpu,utilization.gpu,power.draw,name --format=csv,noheader,nounits; " +
-            "elif [ -r /sys/class/drm/card0/gt_act_freq_mhz ] || [ -r /sys/class/drm/card0/gt/gt0/rps_act_freq_mhz ]; then " +
-            "d=/sys/class/drm/card0; n=gt; " +
-            "[ -r \"$d/gt_act_freq_mhz\" ] || { d=$d/gt/gt0; n=rps; }; " +
-            "read -r a < \"$d/${n}_act_freq_mhz\"; read -r m < \"$d/${n}_max_freq_mhz\"; " +
-            "r=0; if [ -r /sys/class/drm/card0/power/rc6_residency_ms ]; then " +
-            "read -r r < /sys/class/drm/card0/power/rc6_residency_ms; fi; " +
-            "echo \"-1,${a:-0},${m:-0},${r:-0},Intel\"; " +
-            "else " +
+            "ic=''; for c in /sys/class/drm/card[0-9]*; do " +
+            "[ -e \"$c/device/driver\" ] || continue; " +
+            "case \"$(basename \"$(readlink -f \"$c/device/driver\")\")\" in i915|xe) " +
+            "d=$c; af=gt_act_freq_mhz; mf=gt_max_freq_mhz; " +
+            "if [ ! -r \"$d/$af\" ]; then d=$c/gt/gt0; af=rps_act_freq_mhz; mf=rps_max_freq_mhz; fi; " +
+            "[ -r \"$d/$af\" ] || continue; " +
+            "ic=$c; break;; esac; done; " +
+            "nv=''; for p in /sys/bus/pci/devices/*; do " +
+            "[ \"$(cat \"$p/vendor\" 2>/dev/null)\" = \"0x10de\" ] || continue; " +
+            "case \"$(cat \"$p/class\" 2>/dev/null)\" in 0x030000*|0x030200*) nv=$p; break;; esac; done; " +
+            "st=$(cat \"$nv/power/runtime_status\" 2>/dev/null); " +
+            "use_nv=0; " +
+            "if [ -n \"$nv\" ] && command -v nvidia-smi >/dev/null 2>&1; then " +
+            "if [ -z \"$ic\" ] || [ \"$st\" = \"active\" ] || [ \"$st\" = \"resuming\" ]; then use_nv=1; fi; fi; " +
+            "if [ \"$use_nv\" = 1 ]; then " +
+            "nvidia-smi --query-gpu=temperature.gpu,utilization.gpu,power.draw,name --format=csv,noheader,nounits; exit 0; fi; " +
+            "if [ -n \"$ic\" ]; then " +
+            "c=$ic; d=$c; af=gt_act_freq_mhz; mf=gt_max_freq_mhz; " +
+            "if [ ! -r \"$d/$af\" ]; then d=$c/gt/gt0; af=rps_act_freq_mhz; mf=rps_max_freq_mhz; fi; " +
+            "read -r a < \"$d/$af\"; read -r m < \"$d/$mf\"; " +
+            "r=0; [ -r \"$c/power/rc6_residency_ms\" ] && read -r r < \"$c/power/rc6_residency_ms\"; " +
+            "echo \"-1,${a:-0},${m:-0},${r:-0},Intel\"; exit 0; fi; " +
             "t=$(for h in /sys/class/hwmon/hwmon*; do " +
             "case \"$(cat \"$h/name\" 2>/dev/null)\" in amdgpu) cat \"$h/temp1_input\" 2>/dev/null; exit;; esac; done); " +
-            "echo \"$(( ${t:-0} / 1000 )),0,0\"; fi"]
+            "echo \"$(( ${t:-0} / 1000 )),0,0\""]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
@@ -225,7 +243,13 @@ QtObject {
     }
 
     property var diskProc: Process {
-        command: ["bash", "-c", "df -B1 / | awk 'NR==2{print $2, $3}'"]
+        // Sum every mounted block-device filesystem, not just "/": a 1 TB disk
+        // is commonly split into a small root partition and a large /home, and
+        // reading / alone reported only the root partition's ~49 GB. Pseudo
+        // filesystems (tmpfs, efivarfs, ...) have no /dev/ source and drop out.
+        command: ["bash", "-c",
+            "df -B1 --output=source,size,used | " +
+            "awk 'NR>1 && $1 ~ \"^/dev/\" {s+=$2; u+=$3} END{print s+0, u+0}'"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
