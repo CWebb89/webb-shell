@@ -14,7 +14,7 @@ case "${1:-start}" in
     exec systemctl --user stop webb-shell.service
     ;;
   start | restart | status)
-    exec systemctl --user "$1" webb-shell.service
+    exec systemctl --user "${1:-start}" webb-shell.service
     ;;
   *)
     echo "usage: webb-shell [start|stop|restart|status|-k]" >&2
