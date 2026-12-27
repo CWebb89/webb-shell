@@ -1,5 +1,4 @@
 import QtQuick
-import QtMultimedia
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -135,12 +134,8 @@ Item {
             }
 
             function applyPlayback() {
-                if (!root.isVideo(root.currentBackground) || player.mediaStatus === MediaPlayer.NoMedia)
-                    return
-                if (panel.coverRequested)
-                    player.pause()
-                else
-                    player.play()
+                if (videoLoader.item)
+                    videoLoader.item.syncPlayback()
             }
 
             // sourceSize caps the decode at the surface's own size. Without it a
@@ -185,22 +180,22 @@ Item {
                 cache: false
             }
 
-            Item {
+            // Built only while a video wallpaper is active. Keeping the
+            // QtMultimedia import out of this file matters in hybrid mode: its
+            // FFmpeg backend probes CUDA/VDPAU and opens the NVIDIA device
+            // nodes, which would keep the offload-only dGPU awake even for a
+            // still image.
+            Loader {
+                id: videoLoader
                 anchors.fill: parent
-                visible: root.currentBackground !== "" && root.isVideo(root.currentBackground) && player.hasVideo
+                active: root.currentBackground !== "" && root.isVideo(root.currentBackground)
+                source: active ? "BackgroundVideo.qml" : ""
+                visible: active && item !== null && item.hasVideo
 
-                VideoOutput {
-                    id: videoOut
-                    anchors.fill: parent
-                    fillMode: VideoOutput.PreserveAspectCrop
-                }
-
-                MediaPlayer {
-                    id: player
-                    source: root.isVideo(root.currentBackground) ? root.currentBackground : ""
-                    videoOutput: videoOut
-                    loops: MediaPlayer.Infinite
-                    autoPlay: !panel.coverRequested
+                onLoaded: {
+                    item.source = Qt.binding(function() { return root.currentBackground })
+                    item.coverRequested = Qt.binding(function() { return panel.coverRequested })
+                    panel.applyPlayback()
                 }
             }
         }
