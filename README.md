@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="License">
   <img src="https://img.shields.io/badge/Quickshell-0.3.2-7aa2f7?style=for-the-badge" alt="Quickshell">
   <img src="https://img.shields.io/badge/Qt_6-QML-41cd52?style=for-the-badge&logo=qt&logoColor=white" alt="Qt 6">
-  <img src="https://img.shields.io/badge/bar_modules-21-7dcfff?style=for-the-badge" alt="21 bar modules">
+  <img src="https://img.shields.io/badge/bar_modules-20-7dcfff?style=for-the-badge" alt="20 bar modules">
   <img src="https://img.shields.io/badge/IPC_targets-25-bb9af7?style=for-the-badge" alt="25 IPC targets">
   <img src="https://img.shields.io/badge/Hyprland-Wayland-58e1ff?style=for-the-badge" alt="Hyprland">
   <img src="https://img.shields.io/github/last-commit/CWebb89/webb-shell?style=for-the-badge&color=teal" alt="Last commit">
@@ -33,8 +33,8 @@
 
 ---
 
-webb-shell is a desktop shell for [Hyprland](https://hyprland.org/). One bar, 21
-modules you can drag anywhere in it, and 27 popup panels: a command menu, file
+webb-shell is a desktop shell for [Hyprland](https://hyprland.org/). One bar, 20
+modules you can drag anywhere in it, and 26 popup panels: a command menu, file
 search, audio and media, Wi-Fi, Bluetooth, a system monitor, a calendar, a
 wallpaper carousel, a theme picker, a notification daemon, a lock screen, a
 Polkit agent and a coding-agent spend panel.
@@ -156,7 +156,7 @@ still missing.
 
 ## ✦ What it puts on screen
 
-The bar is a catalogue of 21 modules. Each one is either always visible, or hides
+The bar is a catalogue of 20 modules. Each one is either always visible, or hides
 itself when it has nothing to say — and the whole arrangement is yours to change
 from Bar Settings, including per-module placement and which section of the bar it
 belongs to.
@@ -166,16 +166,15 @@ belongs to.
 | **Workspaces** | Hyprland workspace digits, click to switch |
 | **Media** | Now-playing art, title and transport controls |
 | **Tray** | Status-notifier icons, with a filter for entries you never want |
-| **Recording** | A pulsing dot while `gpu-screen-recorder` is running |
+| **Recording** | A pulsing dot while `gpu-screen-recorder` or `wf-recorder` is running |
 | **Find** | File search over `fd`, scoped to indexed folders |
 | **Notes** | Scratch notes with add, edit, copy and delete |
 | **Audio** | Volume, output and input devices, and the media card |
 | **Wi-Fi** | Scan, connect, forget, saved networks |
-| **Bluetooth** | Paired devices, scan, adapter power |
+| **Bluetooth** | Live adapter, device and battery status via `Quickshell.Bluetooth`; scan and device controls via `bluetoothctl` |
 | **System** | CPU and GPU temperature, load, fan, memory, disk, per-core |
 | **USB Storage** | Mounted drives with safe eject — hidden when there are none |
 | **Agent Usage** | Coding-agent spend for the provider pi used last — OpenRouter spend and credits, DeepSeek balance, local per-provider token and cache breakdowns for any provider; hidden when unavailable |
-| **Phone** | KDE Connect device: battery, signal and reachable state in the bar; the panel adds phone media control, mount-and-browse of the phone's storage, clipboard push, ring, ping and SMS |
 | **Battery** | Charge card, and it raises itself when the battery is low |
 | **Clock** | The clock OSD |
 | **Glance** | Month calendar and weather, hourly and daily |
@@ -189,9 +188,8 @@ Not everything is a bar module. There is also a lock screen, a Polkit agent, a
 notification daemon with toasts and Do-Not-Disturb, reminders, a tray menu, and a
 3D-printing wallpaper transition that plays when a print starts.
 
-Two things live outside the bar's own surface because they take input: **Phone**
-(the KDE Connect panel) and **Text from Screen** — `bin/ocr.sh` picks a region,
-OCRs it with tesseract, and puts the text on the clipboard.
+**Text from Screen** (`bin/ocr.sh`) picks a region, runs tesseract and puts the
+text on the clipboard.
 
 <br>
 
@@ -250,6 +248,11 @@ running `free`, `df` or `awk`. GPU sampling is limited to System Monitor and
 the lock screen. It uses Intel or AMD sysfs files, or the optional NVIDIA
 Management Library (NVML) for an NVIDIA display device whose runtime status
 is explicitly `active`. The worker exits when its input closes.
+
+The worker also [checks for screen recorders](docs/RECORDER-PERFORMANCE.md)
+every five seconds, including recordings started outside the shell. Only the
+result reaches the bar and idle monitor. If the worker is old or unavailable,
+the shell falls back to `pgrep -f`.
 
 ```fish
 git clone https://github.com/CWebb89/webb-shell.git
@@ -395,7 +398,6 @@ qs -p /path/to/webb-shell ipc call <target> <fn> [args]
 | `system` | `toggle` `open` `hide` |
 | `usb` | `toggle` `open` `hide` `refresh` |
 | `usage` | `toggle` `open` `hide` `refresh` |
-| `phone` | `toggle` `open` `hide` `state` `ring` `refresh` |
 | `notify` | `dnd` `toggle` `state` `history` `clear` `dismissAll` `center` `centerToggle` `centerHide` |
 | `idle` | `state` `toggle` `stay` `awake` |
 | `reminder` | `set` `open` `list` `clear` |

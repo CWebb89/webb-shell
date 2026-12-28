@@ -68,9 +68,6 @@ QtObject {
         { id: "agents", section: "right", label: "Agent Usage", hint: "Coding-agent limits and spend (hidden when unavailable)",
           widget: "src/bar/widgets/AgentsButton.qml",
           popupKey: "agentsOpen", popup: "src/popups/AgentUsagePopup.qml", anchor: "center" },
-        { id: "phone", section: "right", label: "Phone", hint: "KDE Connect device: battery, ring, clipboard, SMS (hidden without kdeconnect)",
-          widget: "src/bar/widgets/PhoneWidget.qml",
-          popupKey: "phoneOpen", popup: "src/popups/PhonePopup.qml", anchor: "top-right" },
 
         { id: "battery", section: "right", label: "Battery", hint: "Charge card; opens itself when low",
           widget: "src/bar/widgets/BatteryButton.qml",

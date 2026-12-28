@@ -1,7 +1,9 @@
 //! "poll": bar only. "lock": bar + GPU. "monitor": bar + RAM/disk + GPU.
+//! "record": independent recorder check; never samples hardware.
 //! Quickshell schedules reads and closes the pipe on exit.
 mod gpu;
 mod monitor;
+mod recorder;
 
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Write};
@@ -145,7 +147,8 @@ fn serve(
     root: &Path,
     mut details: impl FnMut() -> (u64, u64, u64, u64),
 ) -> io::Result<()> {
-    let stat = root.join("proc/stat");
+    let proc_dir = root.join("proc");
+    let stat = proc_dir.join("stat");
     let sys = root.join("sys");
     let hwmon = sys.join("class/hwmon");
     let mut gpu = gpu::Gpu::default();
@@ -154,6 +157,16 @@ fn serve(
     let mut refresh = Instant::now();
     for line in input.lines() {
         let request = line?;
+        if request == "record" {
+            let state = match recorder::active(&proc_dir) {
+                Ok(true) => "true",
+                Ok(false) => "false",
+                Err(_) => "null",
+            };
+            writeln!(output, "{state}")?;
+            output.flush()?;
+            continue;
+        }
         if !matches!(request.as_str(), "poll" | "lock" | "monitor") {
             continue;
         }

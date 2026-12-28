@@ -184,7 +184,9 @@ PanelWindow {
     function commitMove(id, target) {
         if (id === "" || target === null)
             return
-        root.runBarCmd(["place", id, target.section, String(target.index)])
+        var section = target.section
+        var index = BarLayout.configIndex(ShellConfig.bar.layout[section], root.columns[section], id, target.index)
+        root.runBarCmd(["place", id, section, String(index)])
     }
 
     function select(id) {

@@ -75,8 +75,17 @@ function nudge(columns, id, delta) {
   return null
 }
 
+// Older configs can contain retired modules that the board doesn't show.
+// Anchor the insertion to the next visible chip, preserving unknown entries
+// in the saved layout. The writer removes the moving module before insertion.
+function configIndex(raw, visible, id, index) {
+  var next = visible.filter(function(item) { return item !== id })[index]
+  var stored = raw.filter(function(item) { return item !== id })
+  return next === undefined ? stored.length : stored.indexOf(next)
+}
+
 // QML consumes the top-level functions above; node needs them named explicitly.
 // `module` does not exist inside QML, so this guard is what lets one file serve
 // both consumers.
 if (typeof module !== "undefined" && module.exports)
-  module.exports = { SECTIONS: SECTIONS, dropIndex: dropIndex, dropTarget: dropTarget, nudge: nudge }
+  module.exports = { SECTIONS: SECTIONS, dropIndex: dropIndex, dropTarget: dropTarget, nudge: nudge, configIndex: configIndex }

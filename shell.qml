@@ -81,7 +81,6 @@ ShellRoot {
     ModulePopup { moduleId: "system" }
     ModulePopup { moduleId: "usb" }
     ModulePopup { moduleId: "agents" }
-    ModulePopup { moduleId: "phone" }
     ModulePopup { moduleId: "battery" }
     ModulePopup { moduleId: "clock" }
     ModulePopup { moduleId: "glance" }
@@ -377,30 +376,6 @@ ShellRoot {
         }
         function refresh(): void {
             AgentUsage.refresh()
-        }
-    }
-
-    IpcHandler {
-        target: "phone"
-        function toggle(): void {
-            BarModules.toggle("phoneOpen")
-        }
-        function open(): void {
-            BarModules.show("phoneOpen")
-        }
-        function hide(): void {
-            BarModules.hide("phoneOpen")
-        }
-        function state(): string {
-            return KdeConnect.status()
-        }
-        function ring(): void {
-            if (Popups.lockOpen)
-                return
-            KdeConnect.ring()
-        }
-        function refresh(): void {
-            KdeConnect.refresh()
         }
     }
 

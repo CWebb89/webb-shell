@@ -8,6 +8,9 @@ import "../state"
 QtObject {
     id: root
 
+    // Recorder has its own fallback if the worker is unavailable or old.
+    signal recordingSample(bool active)
+
     // Publish a whole poll at once: load %, millidegrees C, fan RPMs.
     property var barSample: [0, 0, 0, 0]
     readonly property real cpuUsage: barSample[0]
@@ -53,16 +56,16 @@ QtObject {
         interval: 5000
         repeat: true
         running: true
-        onTriggered: root.poll()
+        onTriggered: root.poll(true)
     }
 
-    function poll() {
+    function poll(checkRecording) {
         // Share an in-flight sample. The lock screen needs the GPU but
         // only System Monitor requests RAM and mounted filesystem usage.
         if (!deadline.running) {
             deadline.start()
             if (worker.running)
-                worker.request()
+                worker.request(checkRecording)
             else
                 worker.running = true
         }
@@ -84,16 +87,28 @@ QtObject {
         // requested level so a racing popup change can't misparse the reply.
         readonly property int wanted: Popups.systemMonitorOpen ? 2 : Popups.lockOpen ? 1 : 0
         property int sent: 0
-        function request() {
+        // Send the recording check first on startup and the five-second
+        // tick only. Popup opens and upgrades need no extra process scan.
+        property bool expectingRecording: false
+        function request(checkRecording) {
             sent = wanted
-            worker.write(["poll\n", "lock\n", "monitor\n"][sent])
+            expectingRecording = !!checkRecording
+            worker.write((expectingRecording ? "record\n" : "") + ["poll\n", "lock\n", "monitor\n"][sent])
         }
-        onStarted: worker.request()
+        onStarted: worker.request(true)
         onExited: deadline.stop()
         stdout: SplitParser {
             onRead: function(line) {
                 if (!deadline.running)
                     return
+                if (worker.expectingRecording) {
+                    worker.expectingRecording = false
+                    if (line === "true" || line === "false") {
+                        root.recordingSample(line === "true")
+                        return
+                    }
+                    // Older workers ignore "record" and send the array first.
+                }
                 let values
                 try {
                     values = JSON.parse(line)

@@ -2,32 +2,49 @@ pragma Singleton
 import QtQuick
 import Quickshell.Io
 
-// Monitors whether a screen recorder is currently running and exposes a
-// `recording` bool for the bar indicator. Polls every 5 s: the check is a
-// full /proc scan via pgrep -f and costs ~24 ms of CPU, so a 1 s interval
-// burned ~2.4% of a core around the clock. A dot that appears a few seconds
-// late is not worth that.
-// The [-] bracket inside the pattern stops pgrep from matching this very
-// bash -c wrapper process (otherwise the dot is always on).
+// Both the dot and idle inhibition follow this state, even for recorders
+// launched outside webb-shell. A failed check is not evidence of an exit.
 QtObject {
     id: root
 
-    readonly property bool recording: check.stdout.text.trim() === "1"
+    readonly property bool recording: root._active
+    property bool _active: false
 
-    property var timer: Timer {
-        interval: 5000
+    property var samples: Connections {
+        target: SysStats
+        function onRecordingSample(active) {
+            fallback.acceptResult = false
+            root._active = active
+            watchdog.interval = 5500
+            watchdog.restart()
+        }
+    }
+
+    // Allow startup and a little jitter beyond each five-second tick.
+    // Missing, old or stalled worker: revert to the original cadence.
+    property Timer watchdog: Timer {
+        id: watchdog
+        interval: 500
         repeat: true
         running: true
         onTriggered: {
-            root.check.running = false
-            root.check.running = true
+            interval = 5000
+            if (!fallback.running) {
+                fallback.acceptResult = true
+                fallback.running = true
+            }
         }
     }
 
     property var check: Process {
-        command: ["bash", "-c", "pgrep -f 'gpu[-]screen-recorder|wf[-]recorder' >/dev/null && echo 1 || echo 0"]
-        running: true
-
+        id: fallback
+        property bool acceptResult: false
+        command: ["pgrep", "-f", "gpu[-]screen-recorder|wf[-]recorder"]
         stdout: StdioCollector {}
+        onExited: function(code, status) {
+            // A fresh native sample supersedes an in-flight fallback.
+            if (acceptResult && status === 0 && (code === 0 || code === 1))
+                root._active = code === 0
+        }
     }
 }

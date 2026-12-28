@@ -130,4 +130,20 @@ function apply(columns, id, target) {
     'and with its own row excluded, the order is unchanged')
 }
 
+// Retired modules are absent from the board but may remain in saved layouts.
+{
+  const saved = { right: ['agents', 'phone', 'system', 'notes'] }
+  const visible = { right: ['agents', 'system', 'notes'] }
+  function place(id, index) {
+    const rawIndex = L.configIndex(saved.right, visible.right, id, index)
+    return apply(saved, id, { section: 'right', index: rawIndex }).right
+  }
+  assert.deepStrictEqual(place('system', L.nudge(visible, 'system', 1).index),
+    ['agents', 'phone', 'notes', 'system'], 'a hidden entry cannot swallow a nudge')
+  assert.deepStrictEqual(place('wifi', 2), ['agents', 'phone', 'system', 'wifi', 'notes'],
+    'a drop lands before the correct visible neighbour')
+  assert.deepStrictEqual(place('agents', 1), ['phone', 'system', 'agents', 'notes'],
+    'remove the moving chip before translating its destination')
+}
+
 console.log('bar-layout: OK')

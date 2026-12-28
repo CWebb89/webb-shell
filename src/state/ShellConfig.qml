@@ -74,7 +74,7 @@ QtObject {
                 left: ["workspaces"],
                 center: [],
                 right: ["recording", "tray", "media", "find", "audio", "wifi",
-                        "bluetooth", "usb", "agents", "phone", "system", "notes"]
+                        "bluetooth", "usb", "agents", "system", "notes"]
             },
             modules: {},
             tray: { hidden: ["nm-applet"] }

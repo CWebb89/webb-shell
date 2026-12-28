@@ -12,7 +12,7 @@ import "../components"
 // Audio panel: hero with master mute + volume mood, then
 // OUTPUT and INPUT sections each with a big slider, port chips and an
 // always-visible device list. Playing streams and Now Playing below.
-// Device data via PulseService (pactl polling); the mic peak meter uses the
+// Device data via PulseService (pactl events); the mic peak meter uses the
 // Pipewire node directly.
 PanelWindow {
     id: root

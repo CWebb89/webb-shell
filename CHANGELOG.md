@@ -50,6 +50,16 @@ All notable changes to webb-shell, oldest release last. The format follows
   GPU metrics for that panel and the lock screen. The worker checks for
   an active NVIDIA device before loading NVML, even without Intel clocks.
   Run `./tools/build-telemetry.sh` when upgrading an existing checkout.
+- **Bluetooth status is event-driven.** The bar and open panel follow
+  `Quickshell.Bluetooth` adapter, device and battery updates instead of
+  starting five polling commands on each timer. Explicit scans and actions
+  still use the bounded `bluetoothctl` commands.
+
+### Removed
+
+- **KDE Connect integration:** retired the Phone module, panel, IPC target,
+  menu actions, background polling and notification bridge. Existing layouts
+  skip the retired module without requiring a config rewrite.
 
 ### Fixed
 

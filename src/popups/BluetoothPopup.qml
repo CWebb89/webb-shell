@@ -8,19 +8,11 @@ import "../components"
 
 // Bluetooth panel: radio card, discoverable/pairable toggles, scan + device
 // list (paired + discovered) with connect/disconnect/pair/remove.
-// Flat, wide (wider than tall). Data via BtService (bluetoothctl polling).
+// Flat, wide (wider than tall). BtService tracks BlueZ changes directly.
 PanelWindow {
     id: root
 
     readonly property color hue: Colors.accentPurple
-
-    Connections {
-        target: Popups
-        function onBtOpenChanged() {
-            if (Popups.btOpen)
-                BtService.panelOpened()
-        }
-    }
 
     function deviceColor(name) {
         var l = String(name || "").toLowerCase()

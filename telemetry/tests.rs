@@ -28,6 +28,35 @@ fn load_is_an_interval_delta() {
 }
 
 #[test]
+fn recorder_tracks_external_processes_and_exit() -> io::Result<()> {
+    let root = std::env::temp_dir().join(format!("webb-recorder-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let proc_dir = root.join("proc");
+    let check = |expected: &[u8]| -> io::Result<()> {
+        let mut out = Vec::new();
+        serve(&b"record\n"[..], &mut out, &root, || unreachable!())?;
+        assert_eq!(out, expected);
+        Ok(())
+    };
+    check(b"null\n")?;
+    for name in ["self", "100", "101"] {
+        fs::create_dir_all(proc_dir.join(name))?;
+    }
+    fs::write(proc_dir.join("self/cmdline"), "wf-recorder")?;
+    check(b"false\n")?;
+    let first = proc_dir.join("100/cmdline");
+    let other = proc_dir.join("101/cmdline");
+    fs::write(&first, "gpu-screen-recorder")?;
+    check(b"true\n")?;
+    fs::write(&other, "wf-recorder")?;
+    fs::remove_file(first)?;
+    check(b"true\n")?;
+    fs::write(other, "unrelated")?;
+    check(b"false\n")?;
+    fs::remove_dir_all(root)
+}
+
+#[test]
 fn sensors_and_pipe() -> io::Result<()> {
     let root = std::env::temp_dir().join(format!("webb-telemetry-{}", std::process::id()));
     fs::create_dir(&root)?;

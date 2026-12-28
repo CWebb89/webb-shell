@@ -4,8 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "../state"
 
-// PulseAudio control service — pure QML Process-based audio management
-// Uses pactl -f json for device info and pactl commands for control.
+// Pulse device metadata and indexed controls alongside native Pipewire audio.
 QtObject {
     id: root
 
@@ -17,25 +16,58 @@ QtObject {
     property string defaultSourceName: ""
     property bool loading: false
 
-    // ── Poll timer ──────────────────────────────────────────
-    // Poll only while the audio popup is open (or on open). Background
-    // data isn't consumed anywhere else — keep idle cost at zero.
-    property var pollTimer: Timer {
-        interval: 2000
-        repeat: true
-        running: Popups.audioOpen
-        onTriggered: refresh()
+    // Pipewire tracks live volume/mute, but PwNode has no Pulse port list,
+    // active port or card profiles. Subscribe before taking a snapshot, and
+    // ignore client/stream noise (including the clients our own reads create).
+    property var events: Process {
+        command: ["env", "LC_ALL=C", "pactl", "-f", "json", "subscribe"]
+        running: true
+        stdout: SplitParser {
+            onRead: function(line) {
+                let event
+                try {
+                    event = JSON.parse(line)
+                } catch (e) {
+                    return
+                }
+                if (!event) return
+                const kind = event.on
+                if (root.settle.running) return
+                if (kind !== "sink" && kind !== "card"
+                        && !(Popups.audioOpen && (kind === "source" || kind === "server")))
+                    return
+                if (event.event !== "change" || kind === "server") {
+                    // Hot-plug and default changes often arrive together.
+                    root.settle.start()
+                    return
+                }
+                // Slider motion and playback also generate change events.
+                // A card route can affect both lists without replacing a node.
+                if (kind !== "source") root.sinkProc.changed()
+                if (Popups.audioOpen && kind !== "sink") root.sourceProc.changed()
+                if (Popups.audioOpen && kind === "card") root.cardProc.changed()
+            }
+        }
     }
 
-    // Light background poll so the bar's headphone icon stays current without
-    // the popup open. Sources/defaults are popup-open concerns — refresh()
-    // fetches them when the audio panel opens.
-    property var bgTimer: Timer {
-        interval: 10000
+    // A failed subscription gets a new snapshot on each attempt, at most
+    // once per old poll period. A healthy idle connection needs no timer.
+    property Timer reconnect: Timer {
+        running: !root.events.running
         repeat: true
+        interval: Popups.audioOpen ? 2000 : 10000
+        onTriggered: {
+            root.events.running = true
+            root.settle.start()
+        }
+    }
+
+    property Timer settle: Timer {
+        interval: 120
         running: true
         onTriggered: {
-            sinkProc.running = false; sinkProc.running = true
+            if (Popups.audioOpen) root.refresh()
+            else root.sinkProc.request()
         }
     }
 
@@ -58,78 +90,39 @@ QtObject {
         return false
     }
 
-    // ── Sink list ───────────────────────────────────────────
-    property var sinkProc: Process {
+    readonly property bool listening: events.running && !settle.running
+    readonly property bool panelListening: listening && Popups.audioOpen
+
+    property PulseQuery sinkProc: PulseQuery {
+        retryEnabled: root.listening
         command: ["pactl", "-f", "json", "list", "sinks"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var text = sinkProc.stdout.text || ""
-                if (text === "") return
-                try {
-                    var parsed = JSON.parse(text)
-                    if (Array.isArray(parsed)) root.sinks = parsed
-                } catch (e) { /* keep current data */ }
-            }
-        }
+        onResult: value => root.sinks = value
     }
 
-    // ── Source list ─────────────────────────────────────────
-    property var sourceProc: Process {
+    property PulseQuery sourceProc: PulseQuery {
+        retryEnabled: root.panelListening
         command: ["pactl", "-f", "json", "list", "sources"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var text = sourceProc.stdout.text || ""
-                if (text === "") return
-                try {
-                    var parsed = JSON.parse(text)
-                    if (Array.isArray(parsed)) root.sources = parsed
-                } catch (e) { /* keep current data */ }
-            }
-        }
+        onResult: value => root.sources = value
     }
 
-    // ── Card list ───────────────────────────────────────────
-    property var cardProc: Process {
+    property PulseQuery cardProc: PulseQuery {
+        retryEnabled: root.panelListening
         command: ["pactl", "-f", "json", "list", "cards"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var text = cardProc.stdout.text || ""
-                if (text === "") return
-                try {
-                    var parsed = JSON.parse(text)
-                    if (Array.isArray(parsed)) root.cards = parsed
-                } catch (e) { /* keep current data */ }
-            }
-        }
+        onResult: value => root.cards = value
     }
 
-    // ── Default sink name ───────────────────────────────────
-    property var defaultSinkProc: Process {
+    property PulseQuery defaultSinkProc: PulseQuery {
+        retryEnabled: root.panelListening
         command: ["pactl", "get-default-sink"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var text = defaultSinkProc.stdout.text || ""
-                var name = text.trim()
-                if (name !== "") root.defaultSinkName = name
-            }
-        }
+        listResult: false
+        onResult: value => root.defaultSinkName = value
     }
 
-    // ── Default source name ─────────────────────────────────
-    property var defaultSourceProc: Process {
+    property PulseQuery defaultSourceProc: PulseQuery {
+        retryEnabled: root.panelListening
         command: ["pactl", "get-default-source"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var text = defaultSourceProc.stdout.text || ""
-                var name = text.trim()
-                if (name !== "") root.defaultSourceName = name
-            }
-        }
+        listResult: false
+        onResult: value => root.defaultSourceName = value
     }
 
     // ── Dedicated control processes (one per action to avoid races) ──
@@ -155,11 +148,12 @@ QtObject {
     // ── Public API ───────────────────────────────────────────
     function refresh() {
         root.loading = true
-        defaultSinkProc.running = false; defaultSinkProc.running = true
-        defaultSourceProc.running = false; defaultSourceProc.running = true
-        sinkProc.running = false; sinkProc.running = true
-        sourceProc.running = false; sourceProc.running = true
-        cardProc.running = false; cardProc.running = true
+        settle.stop()
+        defaultSinkProc.request()
+        defaultSourceProc.request()
+        sinkProc.request()
+        sourceProc.request()
+        cardProc.request()
         Delay.run(500, function() { root.loading = false })
     }
 
