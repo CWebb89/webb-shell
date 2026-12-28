@@ -238,6 +238,19 @@ Needs Quickshell 0.3.1+, a Hyprland session, and **JetBrainsMono Nerd Font
 Mono** — most icons are Nerd Font glyphs. matugen is optional; without it the
 shell falls back to a baked-in palette.
 
+Setup also needs Rust 1.65+ and a C compiler (`cc` with libc headers for
+the `statvfs` wrapper). `install.sh` builds `bin/webb-telemetry` locally. For a checkout
+without the installer, or after changing `telemetry/`, run
+`./tools/build-telemetry.sh` before starting the shell. No Cargo dependencies
+or separate service: Quickshell requests CPU load, package temperature and
+two fan speeds from one unprivileged worker every five seconds and on panel
+open. Only System Monitor requests memory and disk usage. The same worker
+reads `/proc/meminfo` and sums distinct mounted `/dev/` filesystems without
+running `free`, `df` or `awk`. GPU sampling is limited to System Monitor and
+the lock screen. It uses Intel or AMD sysfs files, or the optional NVIDIA
+Management Library (NVML) for an NVIDIA display device whose runtime status
+is explicitly `active`. The worker exits when its input closes.
+
 ```fish
 git clone https://github.com/CWebb89/webb-shell.git
 cd webb-shell
@@ -422,8 +435,9 @@ exists, and cancelling leaves it empty.
 ```
 
 The whole gate in one command: `qmllint`, shell syntax, the systemd unit, a scan
-for hardcoded home paths, and every test, with per-step PASS/FAIL. It exits
-non-zero on any failure, and finishes with an advisory pass that prints the
+for hardcoded home paths, Rust telemetry tests and all Node suites, with
+per-step PASS/FAIL. It exits non-zero on any failure, and finishes with an
+advisory pass that prints the
 `qmllint` warnings `--silent` hides. Individually:
 
 ```bash

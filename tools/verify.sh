@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # webb-shell verification gate — the AGENTS.md command list as one command.
 # Blocking (any failure exits 1): qmllint errors, shell syntax, every node
-# test. Advisory: the same qmllint pass with warnings VISIBLE — a --silent
-# clean run says nothing about warnings, so this surfaces them without
-# failing the gate.
+# test and the Rust telemetry tests. Advisory: the same qmllint pass with
+# warnings visible — a --silent clean run says nothing about warnings.
 #
 # qmllint is always given ABSOLUTE paths. 6.12.0 fails to resolve a file's own
 # directory qmldir when the path is relative, "${REPO}/src/theme/Type.qml" and
@@ -65,6 +64,9 @@ check "qmllint" bash -O globstar -c '"$QMLINT" --silent "$REPO"/shell.qml "$REPO
 # bin/webb-shell has no .sh suffix because that is the name the compositor's
 # autostart and the docs call it by, so the glob does not reach it.
 check "shell syntax" bash -c 'bash -n install.sh portabilize.sh bin/*.sh bin/webb-shell'
+
+check "telemetry syntax" bash -n tools/build-telemetry.sh
+check "telemetry tests" ./tools/build-telemetry.sh --test
 
 # The systemd unit is the shell's launch path, and it is the one artifact whose
 # breakage costs a login rather than a restart. Rendered to a temp dir because

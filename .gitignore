@@ -2,6 +2,9 @@
 # paths. Nothing shipped or documented depends on them.
 .pi/
 
+# Locally compiled, unprivileged telemetry worker.
+/bin/webb-telemetry
+
 # The retired scotia-shell source — a different project, and 2.1M of the tree.
 # Kept on disk as a source of machinery to port (see reference/README.md);
 # deliberately not published.

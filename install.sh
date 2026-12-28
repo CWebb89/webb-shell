@@ -324,6 +324,10 @@ if [ "$INSTALL_PACKAGES" -eq 1 ]; then
   echo "    the new hardware needs manually (e.g. nvidia-open or amd-ucode)."
 fi
 
+# Build after the optional package stage. No toolchain downloads at login.
+echo "Building the CPU and fan telemetry worker..."
+"$REPO/tools/build-telemetry.sh"
+
 # ── 7. Autostart ───────────────────────────────────────────────────────────
 echo
 echo "Done. Start the shell with:"

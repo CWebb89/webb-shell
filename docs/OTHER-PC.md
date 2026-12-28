@@ -268,6 +268,11 @@ above) or in a file the script declined to touch, which it printed.
 
 ### Step 6 — Run the installer
 
+Have `rustc` (1.65+) and `cc` with libc headers ready on the new PC.
+The installer builds `bin/webb-telemetry` locally after the package step;
+installing rustup alone does not select a toolchain. To rebuild just this
+worker, run `./tools/build-telemetry.sh` in the checkout.
+
 On the new PC:
 
 ```fish
@@ -753,8 +758,10 @@ T480s**, including the paths this hardware uses.
 
 1. **GPU telemetry.** Open the System Monitor (`SUPER + F2`) and look at the GPU
    card. On a machine whose vendor is not supported by the probe it reads 0,
-   which is harmless but not useful. `SysStats` uses `nvidia-smi` when present,
-   then the `amdgpu` hwmon edge sensor, then the Intel i915 files.
+   which is harmless but not useful. The Rust worker queries NVML only for an
+   NVIDIA display device reporting `active` in PCI runtime power management.
+   Otherwise it uses Intel i915/xe sysfs or the `amdgpu` hwmon sensor. A
+   missing Intel clock or unknown power state never enables the NVIDIA query.
 2. **The fan indicator.** On this hardware the EC reads 0 RPM through the
    standard hwmon path, so the indicator falls back to a heuristic (temperature
    ≥ 50 °C or CPU ≥ 25 %). On a machine with a real tach, `fan1 > 0` drives it
@@ -889,10 +896,10 @@ nothing else in the guide changes for it.
 
 | | Legion | T480s |
 | --- | --- | --- |
-| GPU | NVIDIA, read with `nvidia-smi` | Intel UHD 620, read from i915 sysfs |
+| GPU | NVIDIA, read with NVML while active | Intel UHD 620, read from i915 sysfs |
 | GPU temperature | its own sensor | none — the CPU package sensor doubles for it |
-| GPU power | watts from `nvidia-smi` | 0: Gen9 has no unprivileged energy counter |
-| GPU load | `nvidia-smi` percentage | derived from the RC6 residency counter |
+| GPU power | watts from NVML | 0: Gen9 has no unprivileged energy counter |
+| GPU load | NVML percentage | derived from the RC6 residency counter |
 | Internal display | `eDP-1` 1920x1080@**144** | `eDP-1` 1920x1080@**60** (WQHD panel: 2560x1440@60) |
 | Qt scale factor | 1.25 | 1 |
 | Backlight | `nvidia_0` | `intel_backlight` |
@@ -979,8 +986,9 @@ ls /sys/class/drm/card0/gt/gt0/rps_act_freq_mhz
 The card's temperature is the **CPU package sensor** — the iGPU is on that die
 and i915 exposes no sensor of its own — and its power reads **0**, because Gen9
 has no unprivileged energy counter. Both are expected, not faults. The load
-figure is the RC6 residency complement over each 5 s poll, which is the same
-thing `intel_gpu_top` shows as GPU idle time.
+figure is 100% minus the RC6 idle fraction over each 5 s poll. Missing or
+reset counters and gaps of a minute or longer show zero until a fresh pair
+of readings is available.
 
 **2. Fan tach.** `thinkpad_acpi` reports a real RPM where the Legion's EC reads
 zero, so the indicator becomes literal instead of inferred:

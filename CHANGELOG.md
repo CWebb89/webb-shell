@@ -42,6 +42,15 @@ All notable changes to webb-shell, oldest release last. The format follows
   authorization/running state, bounded plain-text output, terminal errors,
   recent operation history and a cancel button while awaiting authorization.
 
+### Changed
+
+- **System telemetry:** one unprivileged Rust worker reads CPU load, package
+  temperature and fan speeds instead of starting three Bash readers every five
+  seconds. It reads RAM and disk usage while System Monitor is open, and
+  GPU metrics for that panel and the lock screen. The worker checks for
+  an active NVIDIA device before loading NVML, even without Intel clocks.
+  Run `./tools/build-telemetry.sh` when upgrading an existing checkout.
+
 ### Fixed
 
 - **Transaction ownership now survives administrative service restarts.** An
