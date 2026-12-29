@@ -37,17 +37,17 @@ ShellRoot {
         }
     }
 
-    // One bar module's popup. Mounted while the module sits in the bar, while
-    // its config asks for it to stay loaded, or while a force-load from a
-    // keybind / IPC call is outstanding. BarModules releases that force once the
-    // window has been on screen and has faded out again, so it is never
-    // destroyed mid-animation.
+    // Compile deferred panels while their button is present, but don't build
+    // their window until whenMounted requests it. Keep the normal Loader path
+    // so the open action still runs *after* the popup's Connections exist.
     component ModulePopup: Loader {
         id: popupLoader
 
         required property string moduleId
 
         property bool shown: false
+        readonly property bool prepare: BarModules.deferWindow(moduleId) && BarModules.inBar(moduleId)
+        readonly property Component compiled: prepare ? Qt.createComponent(source) : null
 
         active: BarModules.required(popupLoader.moduleId)
         source: BarModules.hasPopup(popupLoader.moduleId)
@@ -55,7 +55,12 @@ ShellRoot {
                 : ""
 
         onLoaded: BarModules.notifyLoaded(popupLoader.moduleId)
-        onActiveChanged: if (!active) popupLoader.shown = false
+        onActiveChanged: {
+            if (!active) {
+                popupLoader.shown = false
+                BarModules.notifyUnloaded(popupLoader.moduleId)
+            }
+        }
 
         Connections {
             target: popupLoader.item
@@ -80,7 +85,6 @@ ShellRoot {
     ModulePopup { moduleId: "bluetooth" }
     ModulePopup { moduleId: "system" }
     ModulePopup { moduleId: "usb" }
-    ModulePopup { moduleId: "agents" }
     ModulePopup { moduleId: "battery" }
     ModulePopup { moduleId: "clock" }
     ModulePopup { moduleId: "glance" }
@@ -360,22 +364,6 @@ ShellRoot {
         }
         function refresh(): void {
             UsbStorage.refresh()
-        }
-    }
-
-    IpcHandler {
-        target: "usage"
-        function toggle(): void {
-            BarModules.toggle("agentsOpen")
-        }
-        function open(): void {
-            BarModules.show("agentsOpen")
-        }
-        function hide(): void {
-            BarModules.hide("agentsOpen")
-        }
-        function refresh(): void {
-            AgentUsage.refresh()
         }
     }
 

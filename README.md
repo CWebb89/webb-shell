@@ -8,8 +8,8 @@
   <img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="License">
   <img src="https://img.shields.io/badge/Quickshell-0.3.2-7aa2f7?style=for-the-badge" alt="Quickshell">
   <img src="https://img.shields.io/badge/Qt_6-QML-41cd52?style=for-the-badge&logo=qt&logoColor=white" alt="Qt 6">
-  <img src="https://img.shields.io/badge/bar_modules-20-7dcfff?style=for-the-badge" alt="20 bar modules">
-  <img src="https://img.shields.io/badge/IPC_targets-25-bb9af7?style=for-the-badge" alt="25 IPC targets">
+  <img src="https://img.shields.io/badge/bar_modules-19-7dcfff?style=for-the-badge" alt="19 bar modules">
+  <img src="https://img.shields.io/badge/IPC_targets-24-bb9af7?style=for-the-badge" alt="24 IPC targets">
   <img src="https://img.shields.io/badge/Hyprland-Wayland-58e1ff?style=for-the-badge" alt="Hyprland">
   <img src="https://img.shields.io/github/last-commit/CWebb89/webb-shell?style=for-the-badge&color=teal" alt="Last commit">
 </div>
@@ -33,11 +33,11 @@
 
 ---
 
-webb-shell is a desktop shell for [Hyprland](https://hyprland.org/). One bar, 20
-modules you can drag anywhere in it, and 26 popup panels: a command menu, file
+webb-shell is a desktop shell for [Hyprland](https://hyprland.org/). One bar, 19
+modules you can drag anywhere in it, and 25 popup panels: a command menu, file
 search, audio and media, Wi-Fi, Bluetooth, a system monitor, a calendar, a
-wallpaper carousel, a theme picker, a notification daemon, a lock screen, a
-Polkit agent and a coding-agent spend panel.
+wallpaper carousel, a theme picker, a notification daemon, a lock screen and a
+Polkit agent.
 
 It is QML on [Quickshell](https://quickshell.org/), so there is no Electron, no
 web view and no compiled plugin. The desktop background is drawn by the shell
@@ -129,8 +129,7 @@ repository at runtime, and per-machine values live in one config file.
     <td><a href="docs/screenshots/wifi.png"><img src="docs/screenshots/wifi.png" alt="Wi-Fi panel"></a></td>
   </tr>
   <tr>
-    <td><a href="docs/screenshots/system.png"><img src="docs/screenshots/system.png" alt="System monitor"></a></td>
-    <td><a href="docs/screenshots/usage.png"><img src="docs/screenshots/usage.png" alt="Agent usage"></a></td>
+    <td colspan="2" align="center"><a href="docs/screenshots/system.png"><img src="docs/screenshots/system.png" width="50%" alt="System monitor"></a></td>
   </tr>
   <tr>
     <td><a href="docs/screenshots/glance.png"><img src="docs/screenshots/glance.png" alt="Calendar and weather"></a></td>
@@ -146,7 +145,7 @@ repository at runtime, and per-machine values live in one config file.
   </tr>
 </table>
 
-Twelve panels, captured at 1920×1080. Click any shot for full resolution;
+Eleven panels, captured at 1920×1080. Click any shot for full resolution;
 `docs/screenshots/README.md` records how they were taken and which panels are
 still missing.
 
@@ -156,7 +155,7 @@ still missing.
 
 ## ✦ What it puts on screen
 
-The bar is a catalogue of 20 modules. Each one is either always visible, or hides
+The bar is a catalogue of 19 modules. Each one is either always visible, or hides
 itself when it has nothing to say — and the whole arrangement is yours to change
 from Bar Settings, including per-module placement and which section of the bar it
 belongs to.
@@ -174,7 +173,6 @@ belongs to.
 | **Bluetooth** | Live adapter, device and battery status via `Quickshell.Bluetooth`; scan and device controls via `bluetoothctl` |
 | **System** | CPU and GPU temperature, load, fan, memory, disk, per-core |
 | **USB Storage** | Mounted drives with safe eject — hidden when there are none |
-| **Agent Usage** | Coding-agent spend for the provider pi used last — OpenRouter spend and credits, DeepSeek balance, local per-provider token and cache breakdowns for any provider; hidden when unavailable |
 | **Battery** | Charge card, and it raises itself when the battery is low |
 | **Clock** | The clock OSD |
 | **Glance** | Month calendar and weather, hourly and daily |
@@ -248,6 +246,16 @@ running `free`, `df` or `awk`. GPU sampling is limited to System Monitor and
 the lock screen. It uses Intel or AMD sysfs files, or the optional NVIDIA
 Management Library (NVML) for an NVIDIA display device whose runtime status
 is explicitly `active`. The worker exits when its input closes.
+
+The installer also builds `bin/webb-allocator.so` (`./tools/build-allocator.sh`).
+When Linux's transparent huge page policy is `always`, the user unit's
+`bin/start-shell.sh` preloads this small library for Quickshell only. It
+supplies jemalloc's `malloc_conf` (`thp:never,narenas:4`) to reduce resident
+memory and clears its preload before the shell launches applications. It
+doesn't replace the allocator or change kernel settings. An existing
+`MALLOC_CONF` or `LD_PRELOAD`, a missing library, or launching `qs -p`
+directly bypasses tuning. Changes take effect at the next start, not a QML
+reload. Wait for a new login if the unit owns other applications.
 
 The worker also [checks for screen recorders](docs/RECORDER-PERFORMANCE.md)
 every five seconds, including recordings started outside the shell. Only the
@@ -397,7 +405,6 @@ qs -p /path/to/webb-shell ipc call <target> <fn> [args]
 | `bluetooth` | `toggle` `open` `hide` |
 | `system` | `toggle` `open` `hide` |
 | `usb` | `toggle` `open` `hide` `refresh` |
-| `usage` | `toggle` `open` `hide` `refresh` |
 | `notify` | `dnd` `toggle` `state` `history` `clear` `dismissAll` `center` `centerToggle` `centerHide` |
 | `idle` | `state` `toggle` `stay` `awake` |
 | `reminder` | `set` `open` `list` `clear` |

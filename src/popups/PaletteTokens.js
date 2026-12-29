@@ -137,7 +137,6 @@ var usage = {
                          "text on a selected settings chip"],
   inverse_primary: ["the middle stop of the temperature graph"],
   secondary: ["the wifi row's signal value, a connected bluetooth device's name",
-              "the agent usage percentages",
               "the usage graph once it passes 70 %",
               "the cold end of the temperature graph",
               "the teal accent in the settings popup and the find popup"],

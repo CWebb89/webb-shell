@@ -57,6 +57,9 @@ All notable changes to webb-shell, oldest release last. The format follows
 
 ### Removed
 
+- **Agent Usage:** removed the bar button, popup, `usage` IPC target, session
+  log scans and provider account requests. The installer no longer creates
+  provider key files. Existing files and the coding-agent launcher are unchanged.
 - **KDE Connect integration:** retired the Phone module, panel, IPC target,
   menu actions, background polling and notification bridge. Existing layouts
   skip the retired module without requiring a config rewrite.

@@ -26,6 +26,8 @@ QtObject {
     // when it leaves the bar, and any of these can be flipped off in Bar
     // Settings.
     //
+    // deferWindow: compile on the bar, instantiate on first use. Only opt in
+    // panels with no startup duties or mount-time row animations to preserve.
     // anchorable: false marks a full-pane picker whose layout is a carousel
     // rather than a positioned card, so "where it opens" is not a free choice.
     // Which section a module joins when it is added from BarSettingsPopup. The
@@ -44,30 +46,27 @@ QtObject {
           widget: "src/bar/widgets/MediaWidget.qml",
           popupKey: "", popup: "", anchor: "" },
 
-        { id: "find", section: "right", label: "Search", hint: "File search over fd",
+        { id: "find", deferWindow: true, section: "right", label: "Search", hint: "File search over fd",
           widget: "src/bar/widgets/FindButton.qml",
           popupKey: "findOpen", popup: "src/popups/FindPopup.qml", anchor: "center" },
         { id: "notes", section: "right", label: "Notes", hint: "Scratch notes and snippets",
           widget: "src/bar/widgets/NotesButton.qml",
           popupKey: "notesOpen", popup: "src/popups/NotesPopup.qml", anchor: "right-center" },
-        { id: "audio", section: "right", label: "Audio", hint: "Volume, output devices, now playing",
+        { id: "audio", deferWindow: true, section: "right", label: "Audio", hint: "Volume, output devices, now playing",
           widget: "src/bar/widgets/AudioButton.qml",
           popupKey: "audioOpen", popup: "src/popups/AudioPopup.qml", anchor: "center" },
-        { id: "wifi", section: "right", label: "Wi-Fi", hint: "Scan, connect, saved networks",
+        { id: "wifi", deferWindow: true, section: "right", label: "Wi-Fi", hint: "Scan, connect, saved networks",
           widget: "src/bar/widgets/WifiButton.qml",
           popupKey: "wifiOpen", popup: "src/popups/WifiPopup.qml", anchor: "center" },
-        { id: "bluetooth", section: "right", label: "Bluetooth", hint: "Devices, scan, power",
+        { id: "bluetooth", deferWindow: true, section: "right", label: "Bluetooth", hint: "Devices, scan, power",
           widget: "src/bar/widgets/BluetoothButton.qml",
           popupKey: "btOpen", popup: "src/popups/BluetoothPopup.qml", anchor: "center" },
-        { id: "system", section: "right", label: "System Monitor", hint: "CPU, GPU, fan and temperatures",
+        { id: "system", deferWindow: true, section: "right", label: "System Monitor", hint: "CPU, GPU, fan and temperatures",
           widget: "src/bar/widgets/SystemButton.qml",
           popupKey: "systemMonitorOpen", popup: "src/popups/SystemMonitorPopup.qml", anchor: "center" },
         { id: "usb", section: "right", label: "USB Storage", hint: "Mounted drives and eject (hidden when none)",
           widget: "src/bar/widgets/UsbButton.qml",
           popupKey: "usbOpen", popup: "src/popups/UsbStoragePopup.qml", anchor: "center" },
-        { id: "agents", section: "right", label: "Agent Usage", hint: "Coding-agent limits and spend (hidden when unavailable)",
-          widget: "src/bar/widgets/AgentsButton.qml",
-          popupKey: "agentsOpen", popup: "src/popups/AgentUsagePopup.qml", anchor: "center" },
 
         { id: "battery", section: "right", label: "Battery", hint: "Charge card; opens itself when low",
           widget: "src/bar/widgets/BatteryButton.qml",
@@ -79,7 +78,7 @@ QtObject {
         { id: "glance", section: "right", label: "Glance", hint: "Calendar and weather",
           widget: "src/bar/widgets/GlanceButton.qml",
           popupKey: "glanceOpen", popup: "src/popups/GlancePopup.qml", anchor: "top-center" },
-        { id: "notif", section: "right", label: "Notifications", hint: "Notification history panel",
+        { id: "notif", deferWindow: true, section: "right", label: "Notifications", hint: "Notification history panel",
           widget: "src/bar/widgets/NotifButton.qml",
           popupKey: "notifOpen", popup: "src/popups/NotificationCenter.qml", anchor: "top-right" },
 
@@ -197,12 +196,20 @@ QtObject {
     }
 
     // ── Popup mounting ──────────────────────────────────────────────────────
-    // A module's popup is mounted while the module sits in the bar, while its
-    // config asks for it to stay loaded, or while a force-load is outstanding.
+    // The first open uses the same force-load as an off-bar IPC request.
+    // After the fade, keep mounted on the bar (Find sort, pinned player,
+    // scroll positions); off the bar only keepLoaded pins the window.
+    readonly property var mounted: ({})
     property var forced: ({})
 
+    function deferWindow(id) {
+        var e = root.entry(id)
+        return !!(e && e.deferWindow)
+    }
+
     function required(id) {
-        return root.inBar(id) || root.keepLoaded(id) || root.forced[id] === true
+        return root.keepLoaded(id) || root.forced[id] === true
+                || (root.inBar(id) && (!root.deferWindow(id) || root.mounted[id] === true))
     }
 
     function setForced(id, on) {
@@ -240,7 +247,14 @@ QtObject {
         root.setForced(id, true)
     }
 
+    // Non-reactive snapshot: loading itself must not invalidate Loader.active.
+    // Recheck on force release, layout changes and keepLoaded changes.
+    function notifyUnloaded(id) {
+        delete root.mounted[id]
+    }
+
     function notifyLoaded(id) {
+        root.mounted[id] = true
         if (id === "" || typeof root.pendingOpens[id] !== "function")
             return
         var openFn = root.pendingOpens[id]

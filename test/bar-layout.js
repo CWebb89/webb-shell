@@ -132,17 +132,17 @@ function apply(columns, id, target) {
 
 // Retired modules are absent from the board but may remain in saved layouts.
 {
-  const saved = { right: ['agents', 'phone', 'system', 'notes'] }
-  const visible = { right: ['agents', 'system', 'notes'] }
+  const saved = { right: ['usb', 'phone', 'agents', 'system', 'notes'] }
+  const visible = { right: ['usb', 'system', 'notes'] }
   function place(id, index) {
     const rawIndex = L.configIndex(saved.right, visible.right, id, index)
     return apply(saved, id, { section: 'right', index: rawIndex }).right
   }
   assert.deepStrictEqual(place('system', L.nudge(visible, 'system', 1).index),
-    ['agents', 'phone', 'notes', 'system'], 'a hidden entry cannot swallow a nudge')
-  assert.deepStrictEqual(place('wifi', 2), ['agents', 'phone', 'system', 'wifi', 'notes'],
+    ['usb', 'phone', 'agents', 'notes', 'system'], 'a hidden entry cannot swallow a nudge')
+  assert.deepStrictEqual(place('wifi', 2), ['usb', 'phone', 'agents', 'system', 'wifi', 'notes'],
     'a drop lands before the correct visible neighbour')
-  assert.deepStrictEqual(place('agents', 1), ['phone', 'system', 'agents', 'notes'],
+  assert.deepStrictEqual(place('usb', 1), ['phone', 'agents', 'system', 'usb', 'notes'],
     'remove the moving chip before translating its destination')
 }
 

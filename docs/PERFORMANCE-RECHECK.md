@@ -5,7 +5,7 @@
 KDE Connect removal, native Bluetooth, Rust telemetry, [audio events](AUDIO-PERFORMANCE.md)
 and [recorder detection](RECORDER-PERFORMANCE.md).
 
-**Next: Agent Usage.** Quiet CPU was **0.20% / 0.22% of one core** in two
+**Before Agent Usage was removed.** Quiet CPU was **0.20% / 0.22% of one core** in two
 sets of three minutes. A separate 15-minute trace averaged **1.63%**.
 Two jq processes under the scheduled local usage scan alone accounted for
 at least **86%** of that trace's attributed CPU. Memory is **higher**, not
@@ -68,19 +68,16 @@ helper ticks = **14.70 CPU-seconds**. The 15 s interval ending 16:56:17
 alone contained **12.83 s** of reaped work.
 
 During the last part of the soak, sampled the shell's direct children
-every 100 ms for [agent-usage.sh](../bin/agent-usage.sh) and followed only
+every 100 ms for `agent-usage.sh` and followed only
 its direct jq children. Their highest observed self-CPU counters were
 **1.10 + 11.57 = 12.67 s**, or **86.2%** of 14.70 s. These are lower
 bounds before exit and **already included** in the reaped total. No
 session contents or provider responses were inspected. One covered
 refresh does not establish a typical cost across accounts or days.
 
-[AgentUsage.qml](../src/services/AgentUsage.qml) refreshes every 900 s.
-Benchmark an incremental local summary against the full scan on synthetic
-fixtures, including append, archive moves, truncation, deletion and partial
-lines. Keep full-scan parity and last good results. Check the two account
-request sites separately; the measured CPU above belongs to local parsing,
-not proof that the provider requests dominate.
+**Update:** Agent Usage was removed rather than optimized. The 900 s
+timer, local scan and account requests are gone. The figures above predate
+removal; they are not measurements of the current shell.
 
 ## Memory and graphics
 

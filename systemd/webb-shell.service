@@ -23,7 +23,7 @@ Type=simple
 # and vanish with no message anywhere — the guard is not wrong, the PATH was.
 # %h keeps the line machine-neutral.
 Environment=PATH=%h/.local/bin:%h/.pi/agent/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=@QS@ -p @REPO@
+ExecStart=@REPO@/bin/start-shell.sh @QS@ @REPO@
 Restart=on-failure
 RestartSec=2
 

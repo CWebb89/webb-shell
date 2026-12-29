@@ -1,7 +1,6 @@
 # Screenshots
 
-Twelve captures, all 1920×1080 on the primary monitor. The README's Screenshots
-section uses all twelve.
+Eleven captures, all 1920×1080 on the primary monitor, shown in the README.
 
 | File | Panel |
 | --- | --- |
@@ -10,7 +9,6 @@ section uses all twelve.
 | `audio.png` | Audio panel: output/input devices, two Roon endpoints, per-device volume |
 | `wifi.png` | Wi-Fi: connected network, scan results, known networks, PSK field |
 | `system.png` | System monitor: CPU/GPU temperature, load, memory, disk, per-core |
-| `usage.png` | Agent usage: OpenRouter account spend, local pi log totals, per-model table, 7-day chart |
 | `glance.png` | Glance: month calendar and weather, hourly strip |
 | `wallpaper.png` | Wallpaper carousel, mid-scroll |
 | `scheme.png` | matugen scheme picker: Content/Full/Flutter/Short/Smart tints, base16 palettes, variants |

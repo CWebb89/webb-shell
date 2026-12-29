@@ -102,9 +102,8 @@ PanelWindow {
     // itself and latches: the first time anything hid the module it was gone for
     // good. That blanked the whole row once the bar had been collapsed, and kept
     // a widget off permanently after its first self-hide (media with nothing
-    // playing, agents while its data loaded). wantsVisible is a plain flag that
-    // no ancestor can change, so the mirror is always truthful. A widget that
-    // declares nothing is visible.
+    // playing). wantsVisible is a plain flag that no ancestor can change, so the
+    // mirror is always truthful. A widget that declares nothing is visible.
     component ModuleSlot: Loader {
         id: slot
 

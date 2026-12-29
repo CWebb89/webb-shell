@@ -21,130 +21,92 @@ var hiddenAppIds = [
 // JSONC PARSING
 // ============================================================
 
-// Remove comments without modifying quoted strings.
-function stripComments(s) {
-  var out = "";
-  var i = 0;
-  var inString = false;
-  var inLine = false;
-  var inBlock = false;
-
+// Copy whole spans between edits. Building the result one character at a
+// time leaves a large transient string heap in Qt's JS engine.
+function skipString(s, i) {
+  // Start on the opening quote. Skip each escape and its following character.
+  i++;
   while (i < s.length) {
-    var c = s.charAt(i);
-    var n = s.charAt(i + 1);
-
-    if (inLine) {
-      if (c === "\n") {
-        inLine = false;
-        out += c;
-      }
-      i++;
-      continue;
-    }
-
-    if (inBlock) {
-      if (c === "*" && n === "/") {
-        inBlock = false;
-        i += 2;
-        continue;
-      }
-
-      if (c === "\n") out += c;
-      i++;
-      continue;
-    }
-
-    if (inString) {
-      out += c;
-
-      if (c === "\\") {
-        out += n;
-        i += 2;
-        continue;
-      }
-
-      if (c === '"') inString = false;
-
-      i++;
-      continue;
-    }
-
-    if (c === '"') {
-      inString = true;
-      out += c;
-      i++;
-      continue;
-    }
-
-    if (c === "/" && n === "/") {
-      inLine = true;
-      i += 2;
-      continue;
-    }
-
-    if (c === "/" && n === "*") {
-      inBlock = true;
-      i += 2;
-      continue;
-    }
-
-    out += c;
-    i++;
+    var code = s.charCodeAt(i++);
+    if (code === 34) break; // double quote
+    if (code === 92) i++; // backslash
   }
-
-  return out;
+  return i;
 }
 
-// Remove trailing commas without modifying quoted strings.
-function stripTrailingCommas(s) {
-  var out = "";
+function stripComments(s) {
+  var parts = [];
+  var start = 0;
   var i = 0;
-  var inString = false;
 
   while (i < s.length) {
     var c = s.charAt(i);
-    var n = s.charAt(i + 1);
+    if (c === '"') {
+      i = skipString(s, i);
+      continue;
+    }
 
-    if (inString) {
-      out += c;
-
-      if (c === "\\") {
-        out += n;
-        i += 2;
-        continue;
-      }
-
-      if (c === '"') inString = false;
-
+    var next = c === "/" ? s.charAt(i + 1) : "";
+    if (next !== "/" && next !== "*") {
       i++;
       continue;
     }
 
+    parts.push(s.slice(start, i));
+    i += 2;
+    if (next === "/") {
+      // Keep the line break in the next span.
+      var newline = s.indexOf("\n", i);
+      i = newline < 0 ? s.length : newline;
+    } else {
+      // Preserve line numbers, including in an unterminated block.
+      while (i < s.length) {
+        if (s.charAt(i) === "*" && s.charAt(i + 1) === "/") {
+          i += 2;
+          break;
+        }
+        if (s.charAt(i) === "\n") parts.push("\n");
+        i++;
+      }
+    }
+    start = i;
+  }
+
+  if (start === 0) return s;
+  parts.push(s.slice(start));
+  return parts.join("");
+}
+
+// Run after comments so a comma followed by a comment can still be trailing.
+function stripTrailingCommas(s) {
+  var parts = [];
+  var start = 0;
+  var i = 0;
+  var whitespace = /\s/;
+
+  while (i < s.length) {
+    var c = s.charAt(i);
     if (c === '"') {
-      inString = true;
-      out += c;
-      i++;
+      i = skipString(s, i);
       continue;
     }
 
     if (c === ",") {
       var j = i + 1;
-
-      while (j < s.length && /\s/.test(s.charAt(j))) {
-        j++;
-      }
-
+      while (j < s.length && whitespace.test(s.charAt(j))) j++;
       if (s.charAt(j) === "}" || s.charAt(j) === "]") {
-        i++;
-        continue;
+        parts.push(s.slice(start, i));
+        start = i + 1;
       }
+      i = j;
+      continue;
     }
-
-    out += c;
     i++;
   }
 
-  return out;
+  if (start === 0) return s;
+  parts.push(s.slice(start));
+  return parts.join("");
 }
 
 function stripJsonc(raw) {

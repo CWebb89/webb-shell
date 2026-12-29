@@ -104,4 +104,17 @@ assert.strictEqual(M.stripJsonc('// only a comment\n').trim(), '', 'stripJsonc: 
 assert.ok(M.parse('{"a": {}} // trailing comment').order.includes('a'),
   'a single inline comment no longer fails the whole document')
 
+// Compare the stripped text itself: parsing alone hides lost whitespace,
+// line breaks and accidentally joined spans, especially at end of input.
+const stripCases = [
+  ['adjacent comments', '/*a*//**/1/*b*/2// tail', '12'],
+  ['block and line breaks', 'a/*\n*\n*/b// text\r\nc', 'a\n\nb\nc'],
+  ['trailing commas retain whitespace', '{"a":[1, /*x*/\n],\t}', '{"a":[1 \n]\t}'],
+  ['escaped quotes and backslashes', String.raw`["\"//", "/*,}*/", "\\",]`, String.raw`["\"//", "/*,}*/", "\\"]`],
+  ['unterminated block', 'abc/*\nend', 'abc\n'],
+  ['unterminated string', '"//,]\\', '"//,]\\']
+]
+for (const [name, raw, want] of stripCases)
+  assert.strictEqual(M.stripJsonc(raw), want, `stripJsonc: ${name}`)
+
 console.log(`menu-model: OK (${Object.keys(base.items).length} items, ${exprs.length} unique guard exprs)`)

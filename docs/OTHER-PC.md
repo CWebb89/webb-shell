@@ -366,9 +366,8 @@ their absence is not obvious:
 - **`udisks2`** enables USB safe-eject (`udisksctl`). Listing drives uses only
   `lsblk` and `udevadm`, so the panel still works; only the Eject button fails,
   and with a permission error rather than a missing-tool message.
-- **`jq`** is load-bearing beyond the installer: the Agent Usage summary is a jq
-  pipeline, and the agent launcher reads and writes `defaultAgent` with it.
-  Without it the usage panel reports no data.
+- **`jq`** is needed after installation too: the agent launcher uses it to
+  read and update `defaultAgent`.
 - **`bin/history.sh` reads *fish* history specifically**, so on a machine whose
   shell is not fish the menu's history rows come back empty while everything
   else works.
@@ -479,7 +478,6 @@ hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd(wb("lock", "engage")))
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd(wb("notes", "toggle")))
 hl.bind(mainMod .. " + U",         hl.dsp.exec_cmd(wb("usb", "toggle")))
 hl.bind(mainMod .. " + M",         hl.dsp.exec_cmd(wb("audio", "toggle")))
-hl.bind(mainMod .. " + A",         hl.dsp.exec_cmd(wb("usage", "toggle")))
 hl.bind("ALT + SPACE",             hl.dsp.exec_cmd(wb("find", "toggle")))
 hl.bind("ALT + W",                 hl.dsp.exec_cmd(wb("scheme", "toggle")))
 hl.bind("ALT + N",                 hl.dsp.exec_cmd(wb("notify", "centerToggle")),
@@ -762,7 +760,7 @@ T480s**, including the paths this hardware uses.
 
 4. **Escape closes every popup.** Audio (`SUPER + M`), Wi-Fi, Bluetooth, System
    Monitor (`SUPER + F2`), Notifications, the tray menu (right-click a tray
-   icon), USB (`SUPER + U`), Agent Usage (`SUPER + A`) and Bar Settings
+   icon), USB (`SUPER + U`) and Bar Settings
    (`SUPER + SHIFT + B`). Each modal window needs both
    `WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive` and something that
    pulls focus when it becomes visible; an older copy of this tree has only
@@ -843,11 +841,7 @@ see, which is the fastest way to identify a half-updated box.
 | No USB icon in the bar with a drive plugged in | `udisksctl`/`lsblk`/`udevadm` missing, or the device does not report `TRAN=usb`. `bin/usb-storage.sh list` is the source of truth |
 | The USB panel says "No USB drives connected" with a drive attached | same check — that helper's JSON is the panel's only input |
 | Eject fails with a permission error | `udisks2` is missing — Step 8 |
-| Agent Usage says "No agent session logs found" | no `~/.pi/agent/sessions/*/*.jsonl` on that box yet, or `jq` is missing |
 | No Agents rows in the menu | no coding-agent CLI on `PATH`; every row is `command -v`-guarded |
-| Agent Usage shows no account figure | the panel takes the provider pi used last from its session logs, then asks `bin/provider-usage.sh` for that provider's account data. A key in neither the shell's environment nor `~/.config/webb-shell/<provider>.env` is the usual cause — the panel prints the reason underneath, and the provider breakdown below it still works from local logs |
-| Agent Usage names a provider you are not using | pi's newest assistant message still belongs to the old provider — send one message with the new one and reopen the panel |
-| Agent Usage shows a balance but no TODAY/7/30 row | that provider publishes no usage endpoint (DeepSeek is one) — the period row is hidden rather than filled from local logs |
 | YouTube never appears in the audio panel's Now Playing | Chromium publishes no MPRIS player. Watch video through mpv with `mpv-mpris` installed instead |
 | Several players fight over the Now Playing card | click the player chip above the card to pin one; until then the playing player wins |
 | The System Monitor's GPU card reads 0 | the probe found no supported vendor — Step 20 item 1 |
@@ -1032,23 +1026,12 @@ the fastest way to tell a half-updated machine from a broken one.
    take out the unit's process and race its own restart into two shells.
    `install.sh` installs the current one.
 9. **`udisks2`** for USB safe-eject — Step 8.
-10. **`jq`** — the Agent Usage summary is a jq pipeline, and the agent launcher
-    reads and writes `defaultAgent` with it. Without it the usage panel reports
-    no data and the Agents rows do nothing.
+10. **`jq`** — the agent launcher reads and writes `defaultAgent` with it.
 11. **The Agents menu subtree is `command -v`-guarded per agent.** With no
     coding-agent CLI on the box the whole subtree hides, and `install.sh` says
     so. That is intended, not a broken install.
-12. **A provider API key** is needed for that provider's account figure in the
-    Agent Usage panel. `bin/provider-usage.sh <provider>` reads
-    `<PROVIDER>_API_KEY` from the environment first, then
-    `~/.config/webb-shell/<provider>.env` (mode 0600, seeded by `install.sh` for
-    `openrouter` and `deepseek`). **Use the file.** Exporting the key where the
-    compositor starts only covers shells launched from a terminal — a shell
-    relaunched by the compositor inherits none of those exports and loses the
-    figure. Without either source the panel shows local log figures only and
-    states why. OpenRouter answers spend, credits and period usage; DeepSeek
-    answers balance only; any other provider answers `unsupported-provider` and
-    the panel falls back to local logs, which cover every provider.
+12. **Remove old `SUPER + A` bindings** that call `usage toggle` when
+    bringing over a Hyprland config. That IPC target has been retired.
 13. **The `media` IPC target no longer exists.** Media control moved into the
     audio panel, so `SUPER + M` and the *Media Player* menu row call
     `ipc call audio toggle`. **mpv-mpris** is worth installing
@@ -1065,8 +1048,8 @@ the fastest way to tell a half-updated machine from a broken one.
 15. **Every modal popup needs `WlrLayershell.keyboardFocus:
     WlrKeyboardFocus.Exclusive`** on its window, plus something that takes focus
     when it becomes visible. Without both, Escape silently does nothing — the
-    Audio, Wi-Fi, Bluetooth, System Monitor, Notifications, tray, USB, Agent
-    Usage and Bar Settings panels were all in that state.
+    Audio, Wi-Fi, Bluetooth, System Monitor, Notifications, tray, USB and
+    Bar Settings panels were all in that state.
 16. **Tray icons are resolved by `bin/icon-resolve.sh`**, not
     `Quickshell.iconPath`, which asks Qt's icon theme and so only ever reaches
     hicolor. A copy that predates it draws a generic glyph for every tray item.

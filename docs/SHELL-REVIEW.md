@@ -210,12 +210,12 @@ the existing `phone state` IPC contract: don't silently replace valid media or
 mount data with empty fields. Consider grouped property reads or change signals
 before introducing another daemon. Test disconnect, reconnect and device switch.
 
-### Agent Usage: make refresh cost follow new activity, not account age
+### Agent Usage (retired)
 
-[agent-usage.sh](../bin/agent-usage.sh) scans both session trees and aggregates
-all assistant records. [AgentUsage.qml](../src/services/AgentUsage.qml) calls
-`fetchAccount()` both in `refresh()` and when the scan finishes. On a provider
-change the early call can even be for the previous provider.
+The former `bin/agent-usage.sh` scanned both session trees and aggregated
+all assistant records. `AgentUsage.qml` called `fetchAccount()` both in
+`refresh()` and when the scan finished. On a provider change the early
+call could even be for the previous provider.
 
 | Synthetic input | Median helper wall time |
 |---|---:|
@@ -229,12 +229,6 @@ one provider/model/day, 10 tokens and cost 1 per message. Python
 warm-up then median of five runs per case. Verify exit status, total messages
 and cost every run. No private sessions or provider API. These are small
 synthetic records, not a prediction of anyone's actual refresh time.
-
-**Change to try:** first request account data only once, after identifying the
-provider. Then cache per-file aggregates, not message bodies. Recompute changed
-files; handle truncation, moves to archive, deleted files and incomplete trailing
-lines. Never sum a file twice. Compare every category with a full scan on the
-same fixtures. Don't start with a new database or a permanent watcher.
 
 ### Where to measure next
 
@@ -315,10 +309,9 @@ expressions. The main testing gap is transitions across services and panels.
   silently drops a request while busy. With a stub process, `inkscape` followed
   by `krita` kept the first query. Queue the latest submission and prevent
   stale results, including when the query is cleared.
-- **Usage accounting:** two synthetic messages costing 1 each totalled 2.
-  A malformed record between them produced 1 with `ok: true` despite pipeline
-  exit 5. Check exit status, preserve the last complete result and mark
-  incomplete data rather than claiming success.
+- **Usage accounting (retired):** two synthetic messages costing 1 each
+  totalled 2. A malformed record between them produced 1 with `ok: true`
+  despite pipeline exit 5.
 - **Notes and reminders:** both loaders threw on a null array element. Both
   writers clear dirty state before a successful save and redirect straight
   to the destination. Validate rows, use atomic replacement, serialize writes

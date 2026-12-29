@@ -67,6 +67,7 @@ check "shell syntax" bash -c 'bash -n install.sh portabilize.sh bin/*.sh bin/web
 
 check "telemetry syntax" bash -n tools/build-telemetry.sh
 check "telemetry tests" ./tools/build-telemetry.sh --test
+check "allocator scope" ./tools/build-allocator.sh --test
 
 # The systemd unit is the shell's launch path, and it is the one artifact whose
 # breakage costs a login rather than a restart. Rendered to a temp dir because
