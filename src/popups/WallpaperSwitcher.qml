@@ -1,4 +1,5 @@
 import QtQuick
+import "WallpaperMedia.js" as WallpaperMedia
 import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Wayland
@@ -72,8 +73,9 @@ PanelWindow {
 
     FolderListModel {
         id: wallpaperModel
-        folder: "file://" + ShellConfig.wallpaperDir
-        nameFilters: ["*.jpg", "*.jpeg", "*.png", "*.gif", "*.mp4", "*.webm", "*.mkv", "*.mov", "*.m4v"]
+        folder: WallpaperMedia.localUrl(ShellConfig.wallpaperDir)
+        caseSensitive: false
+        nameFilters: WallpaperMedia.nameFilters()
         showDirs: false
     }
 
@@ -110,6 +112,7 @@ PanelWindow {
         }
 
         delegate: Rectangle {
+            id: card
             width: flow.cardWidth
             height: flow.cardHeight
             radius: Metrics.radiusMedium
@@ -117,8 +120,9 @@ PanelWindow {
             border.width: Metrics.borderWidth
             color: Colors.surface
             clip: true
-            scale: PathView.itemScale
-            z: PathView.itemZ
+            // Path attributes are undefined as a recycled card leaves the path.
+            scale: PathView.itemScale ?? 1
+            z: PathView.itemZ ?? 0
 
             // The caption under the carousel names the card the path has centred.
             // Driven by the index comparison rather than by isCurrentItem: the
@@ -132,9 +136,23 @@ PanelWindow {
                 restoreMode: Binding.RestoreNone
             }
 
+            readonly property bool isVideo: WallpaperMedia.isVideo(fileName)
+            readonly property bool isGif: /\.gif$/i.test(String(fileName || ""))
+            readonly property bool isAnimated: isVideo || isGif
+
+            // Recycled cards discard stale work. Only visible video cards
+            // request a frame; the helper serializes cache misses.
+            WallpaperVideoJob {
+                id: thumb
+                helper: "wallpaper-thumb.sh"
+                inputPath: card.isVideo && Popups.wallpaperOpen ? String(filePath) : ""
+                sizeArg: String(Math.max(160, Math.round(flow.cardWidth * 0.75)))
+            }
+
             Image {
                 anchors.fill: parent
-                source: fileUrl
+                source: card.isVideo ? WallpaperMedia.localUrl(thumb.result) : fileUrl
+                visible: !card.isVideo || thumb.result !== ""
                 asynchronous: true
                 fillMode: Image.PreserveAspectCrop
                 // Three-quarter-resolution previews: a 750-wide card at 0.8 MB
@@ -145,14 +163,46 @@ PanelWindow {
                 cache: false
             }
 
-            readonly property bool isVideo: /\.(mp4|m4v|mov|webm|mkv|avi)$/i.test(String(fileName || ""))
-
-            AppIcon {
+            // Play disc over the poster: the frame makes the clip recognisable,
+            // this says it moves. Until the first frame lands the card keeps
+            // the same disc on the plain surface, so no blank slot.
+            Rectangle {
                 anchors.centerIn: parent
-                text: "\uf04b"
-                variant: "xlarge"
-                color: Colors.surfaceVariantText
-                visible: isVideo
+                visible: card.isVideo
+                width: Math.round(flow.cardHeight * 0.22)
+                height: width
+                radius: width / 2
+                color: Qt.rgba(0, 0, 0, 0.5)
+
+                AppIcon {
+                    anchors.centerIn: parent
+                    text: "\uf04b"
+                    variant: "xlarge"
+                    color: Colors.textPrimary
+                }
+            }
+
+            // Corner badge for every animated wallpaper, video or GIF, so the
+            // mover is recognisable without decoding a frame of it.
+            Rectangle {
+                anchors {
+                    right: parent.right
+                    bottom: parent.bottom
+                    margins: Metrics.spacing
+                }
+                visible: isAnimated
+                width: badge.implicitWidth + Metrics.spacing * 1.5
+                height: badge.implicitHeight + Metrics.spacing / 2
+                radius: Metrics.radiusSmall
+                color: Qt.rgba(0, 0, 0, 0.55)
+
+                AppText {
+                    id: badge
+                    anchors.centerIn: parent
+                    text: "Animated"
+                    variant: "caption"
+                    color: Colors.textPrimary
+                }
             }
         }
     }

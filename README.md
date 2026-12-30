@@ -40,7 +40,7 @@ wallpaper carousel, a theme picker, a notification daemon, a lock screen and a
 Polkit agent.
 
 It is QML on [Quickshell](https://quickshell.org/), so there is no Electron, no
-web view and no compiled plugin. The desktop background is drawn by the shell
+web view and no required custom plugin. The desktop background is drawn by the shell
 itself on the Wayland background layer — stills, animated GIFs and looping video
 through QtMultimedia — so there is no `swww`/`awww`/`hyprpaper` in the stack.
 
@@ -314,7 +314,7 @@ notification daemon, and the wallpaper record.
 | | |
 | --- | --- |
 | **Required** | `quickshell` 0.3.2, `matugen`, `jq`, `NetworkManager`, `wireplumber`, `bluez`, `udisks2`, `grim`, `slurp`, `wl-clipboard` |
-| **Video wallpapers** | `qt6-multimedia`, `qt6-multimedia-ffmpeg` |
+| **Video wallpapers** | `qt6-multimedia`, `qt6-multimedia-ffmpeg`; `ffmpeg` with `libvpx` and `ffprobe` for lossless display-sized copies and previews |
 | **Media control** | `Quickshell.Services.Mpris` (ships with Quickshell), and `mpv-mpris` for video played through mpv |
 | **Optional** | `pavucontrol-qt`, `fd`, `fzf`, `tesseract`, `zbar`, `gpu-screen-recorder`, `cliphist`, `hyprpicker`, `localsend` |
 
@@ -322,6 +322,26 @@ Everything optional degrades: a missing tool hides or fails only its own feature
 The shell deliberately has no Wi-Fi QR row — NetworkManager will not hand a PSK
 to an unprivileged process, and a QR without the password is not worth a menu
 entry.
+
+Videos skip the still-image print transition. Picking one plays the original
+unless a lossless display-sized copy already exists. Selection never starts
+a full video conversion. To trade CPU time and disk space (up to 512 MiB)
+for lower playback memory, optionally run
+`bash bin/wallpaper-proxy.sh "$video" 1920x1080 --build` with your clip
+and physical screen size, then reselect it after switching away. Copies
+live under `${XDG_CACHE_HOME:-~/.cache}/webb-shell/wallpaper-proxies`.
+After five seconds behind fullscreen, lock or display-off, the shell releases
+the player and resumes at the saved position when visible again.
+
+The installer tries to build an optional VAAPI memory helper
+(`bash tools/build-video-budget.sh`; C++17, pkg-config, Qt 6 QML, moc and
+libavutil development files). With `QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi`,
+it tells FFmpeg to size its automatic decoder pools for one CPU while any
+wallpaper player exists. This hint is process-wide inside Quickshell, not a
+CPU affinity change. It does not change resolution, bitrate or playback speed.
+If a codec falls back to software decoding and stutters, set
+`WEBB_DISABLE_VIDEO_BUDGET=1` for the shell process to restore the default.
+A missing helper also uses the default.
 
 `mpv-mpris` is worth calling out, because browser media is not: Chromium exposes
 no MPRIS player at all, so a YouTube tab is invisible to the shell no matter what

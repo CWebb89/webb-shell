@@ -1,10 +1,12 @@
 import QtQuick
+import "WallpaperMedia.js" as WallpaperMedia
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "../theme"
 import "../state"
+import "../services"
 
 // The desktop wallpaper, drawn by the shell on the Background layer: one
 // surface per output showing either a still image or a looping video
@@ -41,12 +43,42 @@ Item {
         onTriggered: root.leavingBackground = ""
     }
 
-    function isVideo(path) {
-        return /\.(mp4|m4v|mov|webm|mkv|avi)$/i.test(String(path || ""))
-    }
-
     function isGif(path) {
         return /\.gif$/i.test(String(path || ""))
+    }
+
+    // One cache shared by all outputs. Size for the largest physical extent
+    // on each axis, not just the first monitor's logical resolution.
+    readonly property string screenBox: {
+        let w = 0, h = 0
+        for (const output of Quickshell.screens) {
+            const ratio = output.devicePixelRatio || 1
+            w = Math.max(w, Math.ceil(output.width * ratio))
+            h = Math.max(h, Math.ceil(output.height * ratio))
+        }
+        return w + "x" + h
+    }
+    readonly property string videoPath: WallpaperMedia.isVideo(currentBackground) ? currentBackground : ""
+    readonly property string videoSource: proxyProc.result
+
+    WallpaperVideoJob {
+        id: proxyProc
+        helper: "wallpaper-proxy.sh"
+        inputPath: root.videoPath
+        sizeArg: root.screenBox
+        fallback: root.videoPath
+    }
+
+    // Set the FFmpeg CPU hint before assigning the source. The optional
+    // helper is parented to this player, so unloading it releases the hint.
+    function limitDecoder(player) {
+        if (Quickshell.env("QT_FFMPEG_DECODING_HW_DEVICE_TYPES") !== "vaapi"
+                || Quickshell.env("WEBB_DISABLE_VIDEO_BUDGET") === "1")
+            return
+        const url = WallpaperMedia.localUrl(Quickshell.shellDir + "/bin/video-budget/Budget.qml")
+        const budget = Qt.createComponent(url)
+        if (budget.status === Component.Ready)
+            budget.createObject(player)
     }
 
     function setBackground(raw) {
@@ -54,8 +86,8 @@ Item {
         if (path === root.currentBackground)
             return
         const wasStill = root.shownBackground !== ""
-            && !root.isVideo(root.shownBackground) && !root.isGif(root.shownBackground)
-        const isStill = path !== "" && !root.isVideo(path) && !root.isGif(path)
+            && !WallpaperMedia.isVideo(root.shownBackground) && !root.isGif(root.shownBackground)
+        const isStill = path !== "" && !WallpaperMedia.isVideo(path) && !root.isGif(path)
         root.leavingBackground = (wasStill && isStill) ? root.shownBackground : ""
         root.shownBackground = path
         crossfadeTimer.restart()
@@ -117,25 +149,30 @@ Item {
             readonly property var hyprlandMonitor: Hyprland.monitorFor(modelData)
             readonly property var visibleWorkspace: hyprlandMonitor ? hyprlandMonitor.activeWorkspace : null
             readonly property bool fullscreenHere: visibleWorkspace ? visibleWorkspace.hasFullscreen : false
-            readonly property bool coverRequested: Popups.lockOpen || panel.fullscreenHere
+            readonly property bool coverRequested: Popups.lockOpen || IdleState.displayOff || panel.fullscreenHere
 
-            Connections {
-                target: panel
-                function onCoverRequestedChanged() {
-                    panel.applyPlayback()
+            // Pause immediately. Keep the decoder for quick workspace hops,
+            // but return its frame pool during sustained fullscreen/lock/DPMS.
+            property bool released: false
+            property int resumePosition: 0
+            onCoverRequestedChanged: {
+                panel.released = panel.coverRequested && !videoLoader.item
+            }
+            Timer {
+                interval: 5000
+                running: panel.coverRequested && videoLoader.active
+                onTriggered: {
+                    if (videoLoader.item)
+                        panel.resumePosition = videoLoader.item.position
+                    panel.released = true
                 }
             }
-
             Connections {
                 target: root
-                function onCurrentBackgroundChanged() {
-                    panel.applyPlayback()
+                function onVideoPathChanged() {
+                    panel.resumePosition = 0
+                    panel.released = panel.coverRequested
                 }
-            }
-
-            function applyPlayback() {
-                if (videoLoader.item)
-                    videoLoader.item.syncPlayback()
             }
 
             // sourceSize caps the decode at the surface's own size. Without it a
@@ -155,10 +192,13 @@ Item {
                 sourceSize.height: panel.height
             }
 
+            // Neither a video nor a GIF belongs in the still decoder.
             Image {
                 anchors.fill: parent
-                source: root.currentBackground
-                visible: root.currentBackground !== "" && !root.isVideo(root.currentBackground) && !root.isGif(root.currentBackground)
+                readonly property bool still: root.currentBackground !== ""
+                    && !WallpaperMedia.isVideo(root.currentBackground) && !root.isGif(root.currentBackground)
+                source: still ? root.currentBackground : ""
+                visible: still
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
@@ -188,14 +228,15 @@ Item {
             Loader {
                 id: videoLoader
                 anchors.fill: parent
-                active: root.currentBackground !== "" && root.isVideo(root.currentBackground)
+                active: root.videoSource !== "" && !panel.released
                 source: active ? "BackgroundVideo.qml" : ""
                 visible: active && item !== null && item.hasVideo
 
                 onLoaded: {
-                    item.source = Qt.binding(function() { return root.currentBackground })
+                    root.limitDecoder(item)
+                    item.resumePosition = panel.resumePosition
                     item.coverRequested = Qt.binding(function() { return panel.coverRequested })
-                    panel.applyPlayback()
+                    item.source = Qt.binding(function() { return WallpaperMedia.localUrl(root.videoSource) })
                 }
             }
         }

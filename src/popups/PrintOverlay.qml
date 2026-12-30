@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "WallpaperMedia.js" as WallpaperMedia
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
@@ -13,7 +14,10 @@ PanelWindow {
 
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
-    visible: Popups.printAnimRunning
+    // The print shader samples an Image. Never map it or pass a video to
+    // Qt's still decoder: commit the clip immediately for BackgroundVideo.
+    readonly property bool videoTarget: WallpaperMedia.isVideo(Popups.printTarget)
+    visible: Popups.printAnimRunning && !root.videoTarget
     exclusionMode: ExclusionMode.Ignore
     focusable: true
 
@@ -44,6 +48,11 @@ PanelWindow {
             target: Popups
             function onPrintAnimRunningChanged() {
                 if (Popups.printAnimRunning) {
+                    if (root.videoTarget) {
+                        content.commit()
+                        Popups.printAnimRunning = false
+                        return
+                    }
                     content.completed = 0
                     content.travel = 0
                     content.lift = 0
@@ -82,10 +91,14 @@ PanelWindow {
                 ShellConfig.matugenSource = "wallpaper"
                 ShellConfig.persistTheme()
             }
+            content.commit()
+            revealTimer.start()
+        }
+
+        function commit() {
             commitProc.command = ["bash", Quickshell.shellDir + "/bin/set-wallpaper.sh",
                                   Popups.printTarget, ShellConfig.matugenScheme, ShellConfig.matugenMode]
             commitProc.running = true
-            revealTimer.start()
         }
 
         Process {
@@ -99,7 +112,7 @@ PanelWindow {
         // Keep the uncached image through the reveal hold, not just motion.
         Loader {
             anchors.fill: parent
-            active: Popups.printAnimRunning && content.width > 0 && content.height > 0
+            active: root.visible && content.width > 0 && content.height > 0
 
             sourceComponent: Item {
                 // The image stays fixed in screen coordinates. Only its

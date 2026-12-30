@@ -310,6 +310,9 @@ fi
 echo "Building the CPU and fan telemetry worker..."
 "$REPO/tools/build-telemetry.sh"
 "$REPO/tools/build-allocator.sh"
+if ! bash "$REPO/tools/build-video-budget.sh"; then
+    echo "Optional video memory tuning unavailable; using Qt's default decoder." >&2
+fi
 
 # ── 7. Autostart ───────────────────────────────────────────────────────────
 echo

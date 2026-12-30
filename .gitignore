@@ -2,7 +2,8 @@
 # paths. Nothing shipped or documented depends on them.
 .pi/
 
-# Locally compiled telemetry worker and allocator settings.
+# Locally compiled telemetry worker, video policy and allocator settings.
+/bin/video-budget/libwebbvideo.so
 /bin/webb-telemetry
 /bin/webb-allocator.so
 

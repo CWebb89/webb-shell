@@ -18,7 +18,7 @@ if [[ -x "$HOME/.local/bin/sddm-wallpaper-update" ]]; then
     "$HOME/.local/bin/sddm-wallpaper-update" "$wall" || true
 fi
 
-if [[ $wall =~ \.(mp4|m4v|mov|webm|mkv|avi)$ ]]; then
+if [[ ${wall,,} =~ \.(mp4|m4v|mov|webm|mkv|avi)$ ]]; then
     exit 0
 fi
 

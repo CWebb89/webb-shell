@@ -11,6 +11,8 @@ Item {
 
     property string source: ""
     property bool coverRequested: false
+    property int resumePosition: 0
+    readonly property int position: player.position
     readonly property bool hasVideo: player.hasVideo
 
     function syncPlayback() {
@@ -36,5 +38,12 @@ Item {
         videoOutput: videoOut
         loops: MediaPlayer.Infinite
         autoPlay: !root.coverRequested
+        onMediaStatusChanged: {
+            if (player.mediaStatus === MediaPlayer.LoadedMedia && root.resumePosition > 0) {
+                if (player.seekable)
+                    player.position = root.resumePosition
+                root.resumePosition = 0
+            }
+        }
     }
 }

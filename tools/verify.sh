@@ -68,6 +68,12 @@ check "shell syntax" bash -c 'bash -n install.sh portabilize.sh bin/*.sh bin/web
 check "telemetry syntax" bash -n tools/build-telemetry.sh
 check "telemetry tests" ./tools/build-telemetry.sh --test
 check "allocator scope" ./tools/build-allocator.sh --test
+if command -v c++ >/dev/null && pkg-config --exists Qt6Qml libavutil 2>/dev/null &&
+   [[ -x $(pkg-config --variable=libexecdir Qt6Core)/moc ]]; then
+  check "video budget scope" bash tools/build-video-budget.sh --test
+else
+  echo "SKIP  video budget scope (optional: C++, pkg-config, Qt6Qml, moc and libavutil)"
+fi
 
 # The systemd unit is the shell's launch path, and it is the one artifact whose
 # breakage costs a login rather than a restart. Rendered to a temp dir because
