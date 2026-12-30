@@ -108,7 +108,7 @@ fn sensors_and_pipe() -> io::Result<()> {
         },
     )?;
     assert_eq!(count, 1);
-    let gpu = r#"{"name":"","temp":0,"usage":0,"power":0,"active":0,"max":0}"#;
+    let gpu = r#"{"name":"","temp":null,"usage":null,"power":null,"active":0,"max":0}"#;
     assert_eq!(String::from_utf8(response).unwrap(), format!(
         "[0,51500,1200,1500]\n[0,51500,1200,1500,{gpu}]\n[0,51500,1200,1500,4096,256,9000000000,200,{gpu}]\n[0,51500,1200,1500]\n"
     ));

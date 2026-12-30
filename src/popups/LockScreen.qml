@@ -339,7 +339,7 @@ PanelWindow {
                     width: telemetryCard.width - 2 * telemetryCard.pad
                     glyph: "\udb82\udcae"
                     glyphSize: 26
-                    device: "GPU"
+                    device: SysStats.gpuName.startsWith("Intel") ? "GPU (pkg)" : "GPU"
                     temp: SysStats.gpuTemp
                     usage: SysStats.gpuUsage
                     fanRpm: SysStats.fan2
@@ -918,8 +918,8 @@ PanelWindow {
         required property string glyph
         required property int glyphSize
         required property string device
-        required property real temp
-        required property real usage
+        required property var temp
+        required property var usage
         required property int fanRpm
         // Passed in rather than read off the panel: a row is a component, and
         // how bright the halo runs is its caller's business.
@@ -959,8 +959,8 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             variant: "medium"
             font.bold: true
-            color: Colors.tempColorAt(trow.temp)
-            text: Math.round(trow.temp) + "\u00b0C"
+            color: trow.temp === null ? Colors.surfaceVariantText : Colors.tempColorAt(trow.temp)
+            text: trow.temp === null ? "—" : Math.round(trow.temp) + "\u00b0C"
             Behavior on color { AnimColor { type: Anim.emphasized } }
         }
 
@@ -971,7 +971,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             variant: "small"
             color: Colors.surfaceVariantText
-            text: Math.round(trow.usage) + "%"
+            text: trow.usage === null ? "—" : Math.round(trow.usage) + "%"
         }
 
         AppText {

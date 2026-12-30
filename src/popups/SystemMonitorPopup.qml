@@ -14,14 +14,6 @@ PanelWindow {
 
     readonly property color hue: Colors.accentRose
 
-    Connections {
-        target: Popups
-        function onSystemMonitorOpenChanged() {
-            if (Popups.systemMonitorOpen)
-                SysStats.poll()
-        }
-    }
-
     anchors { top: true; bottom: true; left: true; right: true }
     implicitWidth: Metrics.systemMonitorWidth
     color: "transparent"
@@ -108,8 +100,8 @@ PanelWindow {
                     iconColor: Colors.tertiary
                     temp: SysStats.cpuTemp
                     usage: SysStats.cpuUsage
-                    usageLabel: Math.round(SysStats.cpuUsage) + "%"
                     detail: SysStats.cpuName
+                    reading: SysStats.cpuDetail
                     fanRpm: SysStats.fan1
                     fanActive: SysStats.fanActive
                 }
@@ -120,8 +112,10 @@ PanelWindow {
                     iconSize: 44
                     temp: SysStats.gpuTemp
                     usage: SysStats.gpuUsage
-                    usageLabel: Math.round(SysStats.gpuUsage) + "%"
-                    detail: SysStats.gpuDetail
+                    sourceKey: SysStats.gpuSample.source || SysStats.gpuName
+                    detail: SysStats.gpuName
+                    reading: SysStats.gpuDetail
+                    tempLabel: SysStats.gpuName.startsWith("Intel") ? "pkg temp" : "temp"
                     fanRpm: SysStats.fan2
                     fanActive: SysStats.fanActive
                 }
@@ -163,9 +157,11 @@ PanelWindow {
         required property string iconGlyph
         required property color iconColor
         property int iconSize: 26
-        required property real temp
-        required property real usage
-        required property string usageLabel
+        required property var temp
+        required property var usage
+        property string sourceKey: "cpu"
+        property string reading: ""
+        property string tempLabel: "temp"
         required property string detail
         required property int fanRpm
         required property bool fanActive
@@ -180,50 +176,41 @@ PanelWindow {
         color: Colors.surfaceContainer
         clip: true
 
-        readonly property color tempColor: Colors.tempColorAt(tcard.temp)
+        readonly property color tempColor: tcard.temp === null ? Colors.surfaceVariantText : Colors.tempColorAt(tcard.temp)
+        property string lastKey: ""
 
+        // Sample only complete worker replies, not a second, unsynchronised
+        // timer. Never interpolate across devices or a gap in either trace.
         function step() {
-            var u = Math.max(0, Math.min(100, tcard.usage))
-            var prevU = tcard.samples.length ? tcard.samples[tcard.samples.length - 1].u : u
-            tcard.samples.push({ u: u, t: tcard.temp, from: prevU })
-            if (tcard.samples.length > tcard.maxSamples)
-                tcard.samples.shift()
+            const key = sourceKey + ":" + (temp !== null) + ":" + (usage !== null)
+            const point = { u: usage, t: temp }
             growAnim.stop()
-            spark.progress = 0
-            spark.requestPaint()
-            growAnim.start()
-        }
-
-        Timer {
-            id: sampleTimer
-            // SysStats polls on a 5 s timer; sampling faster than the data moves
-            // only plotted the same reading two or three times, so the trace
-            // was 2.5x longer than the history it described.
-            interval: 5000
-            repeat: true
-            running: Popups.systemMonitorOpen
-            onTriggered: tcard.step()
-        }
-
-        // Two identical points give the polyline something to draw from when
-        // the panel has only just opened: the first segment has no previous
-        // value, so without them the trace starts as a single dot.
-        function seed() {
-            tcard.samples.length = 0
-            tcard.samples.push({ u: tcard.usage, t: tcard.temp, from: tcard.usage })
-            tcard.samples.push({ u: tcard.usage, t: tcard.temp, from: tcard.usage })
+            if (key !== lastKey) {
+                lastKey = key
+                samples = [point, point]
+                spark.progress = 1
+            } else {
+                samples.push(point)
+                if (samples.length > maxSamples)
+                    samples.shift()
+                growAnim.start()
+            }
             spark.requestPaint()
         }
 
-        Component.onCompleted: tcard.seed()
+        Connections {
+            target: SysStats
+            function onMonitorSampled() { tcard.step() }
+        }
 
-        // Samples outlive a close, so a reopened panel used to resume a trace
-        // from whenever it was last shut rather than from the current reading.
         Connections {
             target: Popups
             function onSystemMonitorOpenChanged() {
-                if (Popups.systemMonitorOpen)
-                    tcard.seed()
+                if (Popups.systemMonitorOpen) {
+                    tcard.lastKey = ""
+                    tcard.samples = []
+                    spark.requestPaint()
+                }
             }
         }
 
@@ -242,6 +229,12 @@ PanelWindow {
                 text: tcard.iconGlyph
                 color: tcard.iconColor
             }
+            AppText {
+                anchors.centerIn: parent
+                variant: "small"; font.bold: true; font.pixelSize: 15
+                color: Colors.accent
+                text: tcard.reading
+            }
             Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -253,7 +246,7 @@ PanelWindow {
                     RotationAnimation on rotation {
                         running: tcard.fanActive && Popups.systemMonitorOpen
                         from: 0; to: 360
-                        duration: Math.max(400, Math.round(2600 - tcard.temp * 24))
+                        duration: Math.max(400, Math.round(2600 - (tcard.temp ?? 0) * 24))
                         loops: Animation.Infinite
                     }
                 }
@@ -279,7 +272,7 @@ PanelWindow {
                 anchors.baseline: parent.top
                 anchors.baselineOffset: 48
                 font.pixelSize: 36; font.bold: true
-                color: tcard.tempColor; text: Math.round(tcard.temp) + "°"
+                color: tcard.tempColor; text: tcard.temp === null ? "—" : Math.round(tcard.temp) + "°"
                 Behavior on color { AnimColor { type: Anim.emphasized } }
             }
             AppText {
@@ -288,7 +281,7 @@ PanelWindow {
                 anchors.leftMargin: 1
                 anchors.baseline: tempText.baseline
                 variant: "small"; font.pixelSize: 15
-                color: Colors.surfaceVariantText; text: "C"
+                color: Colors.surfaceVariantText; text: tcard.temp === null ? "" : "C"
             }
             AppText {
                 id: pctText
@@ -296,7 +289,7 @@ PanelWindow {
                 anchors.leftMargin: 16
                 anchors.baseline: tempText.baseline
                 font.pixelSize: 36; font.bold: true
-                color: tcard.tempColor; text: tcard.usageLabel
+                color: tcard.tempColor; text: tcard.usage === null ? "—" : Math.round(tcard.usage) + "%"
                 Behavior on color { AnimColor { type: Anim.emphasized } }
             }
         }
@@ -389,7 +382,7 @@ PanelWindow {
                 }
 
                 var last = vals[n - 1]
-                var fillCol = Colors.tempColorAt(last.t)
+                var fillCol = tcard.tempColor
                 var tempGrad = spark.rampGradient(ctx, Colors.tempRamp)
                 var useGrad = spark.rampGradient(ctx, Colors.usageRamp)
 
@@ -397,7 +390,7 @@ PanelWindow {
                 // strokes so the glow passes sit on top of it. Only the
                 // temperature line is filled: the usage line is dashed and
                 // muted, and an area under it read as a second, louder series.
-                if (n > 1) {
+                if (n > 1 && last.t !== null) {
                     var headX = spark.progress < 1
                         ? tpPts[n - 2].x + (tpPts[n - 1].x - tpPts[n - 2].x) * spark.progress
                         : tpPts[n - 1].x
@@ -419,7 +412,7 @@ PanelWindow {
 
                 // temperature trace: layered glow passes + core, all stroked
                 // with the heat ramp
-                if (n > 1) {
+                if (n > 1 && last.t !== null) {
                     ctx.lineJoin = "round"; ctx.lineCap = "round"
                     ctx.strokeStyle = tempGrad
                     ctx.globalAlpha = 0.14 * spark.glowPulse
@@ -448,7 +441,7 @@ PanelWindow {
 
                 // usage trace: same glow treatment, dashed and stroked with the
                 // muted ramp so it never reads as the temperature line
-                if (n > 1) {
+                if (n > 1 && last.u !== null) {
                     var useCol = Colors.usageColorAt(last.u)
                     ctx.lineJoin = "round"; ctx.lineCap = "round"
                     ctx.setLineDash([7, 5])
@@ -548,7 +541,7 @@ PanelWindow {
                 AppText {
                     anchors.verticalCenter: parent.verticalCenter
                     variant: "small"; font.pixelSize: 11
-                    color: Colors.surfaceVariantText; text: "temp"
+                    color: Colors.surfaceVariantText; text: tcard.tempLabel
                 }
             }
         }

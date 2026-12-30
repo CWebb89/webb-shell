@@ -10,19 +10,20 @@ QtObject {
 
     // Recorder has its own fallback if the worker is unavailable or old.
     signal recordingSample(bool active)
+    signal monitorSampled()
 
     // Publish a whole poll at once: load %, millidegrees C, fan RPMs.
     property var barSample: [0, 0, 0, 0]
     readonly property real cpuUsage: barSample[0]
     readonly property real cpuTemp: barSample[1] / 1000
     // GPU samples are only requested for System Monitor and the lock screen.
-    property var gpuSample: ({name: "", temp: 0, usage: 0, power: 0, active: 0, max: 0})
-    readonly property real gpuTemp: gpuSample.temp
-    readonly property real gpuUsage: gpuSample.usage
-    readonly property real gpuPower: gpuSample.power
-    readonly property real gpuActMhz: gpuSample.active
-    readonly property real gpuMaxMhz: gpuSample.max
-    // Last complete monitor-only response: RAM in MiB and disk in bytes.
+    // null is unavailable, not an idle GPU or a zero-degree sensor.
+    readonly property var emptyGpu: ({name: "", temp: null, usage: null, power: null, active: 0, max: 0})
+    property var gpuSample: emptyGpu
+    readonly property var gpuTemp: gpuSample.temp
+    readonly property var gpuUsage: gpuSample.usage
+    readonly property var gpuPower: gpuSample.power
+    // Monitor-only: RAM in MiB, disk in bytes and optional package watts.
     property var monitorSample: [0, 0, 0, 0]
     readonly property real ramTotal: monitorSample[0]
     readonly property real ramUsed: monitorSample[1]
@@ -39,15 +40,14 @@ QtObject {
     readonly property real diskUsed: monitorSample[3]
     readonly property real diskUsedPct: diskTotal > 0 ? diskUsed / diskTotal : 0
     readonly property string cpuName: ShellConfig.cpuName
-    readonly property string gpuName: gpuSample.name || ShellConfig.gpuName
-
-    // The GPU card's subtitle. On Intel the clock is the only live number next
-    // to the residency-derived load, so it goes where the model name would.
+    readonly property string cpuDetail: monitorSample.length > 4 ? monitorSample[4].toFixed(1) + " W" : "— W"
+    readonly property string gpuName: gpuSample.name || "GPU"
     readonly property string gpuDetail: {
-        if (root.gpuName !== "Intel" || root.gpuMaxMhz <= 0)
-            return root.gpuName
-        return "Intel · " + Math.round(root.gpuActMhz) + "/"
-               + Math.round(root.gpuMaxMhz) + " MHz"
+        if (root.gpuPower !== null)
+            return root.gpuPower.toFixed(1) + " W"
+        if (root.gpuSample.max > 0)
+            return root.gpuSample.active + "/" + root.gpuSample.max + " MHz"
+        return ""
     }
 
     // Always on: the bar reads fanActive/cpuTemp live, so telemetry can't
@@ -86,12 +86,24 @@ QtObject {
         // Each level includes the previous level's readings. Capture the
         // requested level so a racing popup change can't misparse the reply.
         readonly property int wanted: Popups.systemMonitorOpen ? 2 : Popups.lockOpen ? 1 : 0
+        // A rapid close/reopen can race even a full monitor reply. Don't
+        // seed the new panel with a frame requested before it opened.
+        property bool refreshPending: false
+        onWantedChanged: {
+            refreshPending = wanted === 2
+            if (refreshPending) {
+                root.gpuSample = root.emptyGpu
+                root.monitorSample = root.monitorSample.slice(0, 4)
+                root.poll()
+            }
+        }
         property int sent: 0
         // Send the recording check first on startup and the five-second
         // tick only. Popup opens and upgrades need no extra process scan.
         property bool expectingRecording: false
         function request(checkRecording) {
             sent = wanted
+            refreshPending = false
             expectingRecording = !!checkRecording
             worker.write((expectingRecording ? "record\n" : "") + ["poll\n", "lock\n", "monitor\n"][sent])
         }
@@ -115,27 +127,31 @@ QtObject {
                 } catch (e) {
                     return
                 }
-                if (!Array.isArray(values) || values.length !== [4, 5, 9][worker.sent])
+                // The monitor's optional fifth number is package watts,
+                // immediately before the GPU object. Accept older workers.
+                if (!Array.isArray(values) || (values.length !== [4, 5, 9][worker.sent]
+                        && !(worker.sent === 2 && values.length === 10 && values[8] >= 0)))
                     return
-                // Frame: four bar numbers, optional four monitor numbers,
-                // then one GPU object on both lock and monitor requests.
                 const gpu = worker.sent > 0 ? values.pop() : null
                 if (worker.sent > 0 && (!gpu || typeof gpu.name !== "string"
-                        || ![gpu.temp, gpu.usage, gpu.power, gpu.active, gpu.max].every(Number.isFinite)
-                        || gpu.usage < 0 || gpu.usage > 100))
+                        || ![gpu.active, gpu.max].every(Number.isFinite)
+                        || ![gpu.temp, gpu.usage, gpu.power].every(v => v === null || Number.isFinite(v))
+                        || (gpu.usage !== null && (gpu.usage < 0 || gpu.usage > 100))))
                     return
                 if (!values.every(Number.isFinite) || values[0] < 0 || values[0] > 100)
                     return
                 deadline.stop()
                 root.barSample = values.slice(0, 4)
-                if (gpu)
+                if (gpu && !worker.refreshPending)
                     root.gpuSample = gpu
-                if (worker.sent === 2)
-                    root.monitorSample = values.slice(4)
-                if (worker.wanted > worker.sent) {
-                    // Upgrade a narrower in-flight poll immediately.
+                if (worker.refreshPending || worker.wanted > worker.sent) {
+                    // Upgrade or refresh the in-flight poll immediately.
                     deadline.start()
                     worker.request()
+                } else if (worker.sent === 2) {
+                    root.monitorSample = values.slice(4)
+                    if (Popups.systemMonitorOpen)
+                        root.monitorSampled()
                 }
             }
         }

@@ -2,6 +2,38 @@
 use std::collections::HashSet;
 use std::ffi::{c_char, c_int, CString};
 use std::fs;
+use std::path::Path;
+use std::time::SystemTime;
+
+// Package energy includes the integrated GPU. Never substitute battery
+// discharge, a power limit or a core-only counter for package watts.
+#[derive(Default)]
+pub(super) struct PackagePower {
+    previous: Option<(u64, SystemTime)>,
+}
+
+impl PackagePower {
+    pub(super) fn sample(&mut self, sys: &Path, now: SystemTime) -> Option<f64> {
+        let previous = self.previous.take();
+        let zone = sys.join("class/powercap/intel-rapl:0");
+        if fs::read_to_string(zone.join("name")).ok()?.trim() != "package-0" {
+            return None;
+        }
+        let energy = fs::read_to_string(zone.join("energy_uj"))
+            .ok()?
+            .trim()
+            .parse()
+            .ok()?;
+        self.previous = Some((energy, now));
+        let (last, stamp) = previous?;
+        // Skip resets/wraps, nearly simultaneous requests and resume gaps.
+        let elapsed = now.duration_since(stamp).ok()?.as_micros();
+        if !(100_000..=10_000_000).contains(&elapsed) {
+            return None;
+        }
+        Some(energy.checked_sub(last)? as f64 / elapsed as f64)
+    }
+}
 
 fn memory(info: &str) -> Option<(u64, u64)> {
     let kib = |key: &str| {
@@ -103,6 +135,34 @@ pub(super) fn sample() -> (u64, u64, u64, u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn package_watts_need_two_readable_samples() -> std::io::Result<()> {
+        use std::time::{Duration, UNIX_EPOCH};
+        let sys = std::env::temp_dir().join(format!("webb-power-{}", std::process::id()));
+        fs::create_dir(&sys)?;
+        let zone = sys.join("class/powercap/intel-rapl:0");
+        fs::create_dir_all(&zone)?;
+        let energy = zone.join("energy_uj");
+        let mut power = PackagePower::default();
+        let at = |s| UNIX_EPOCH + Duration::from_secs(s);
+        fs::write(zone.join("name"), "psys\n")?;
+        fs::write(&energy, "4900000000")?;
+        assert_eq!(power.sample(&sys, at(0)), None);
+        fs::write(zone.join("name"), "package-0\n")?;
+        assert_eq!(power.sample(&sys, at(5)), None);
+        fs::write(&energy, "4962500000\n")?;
+        assert_eq!(power.sample(&sys, at(10)), Some(12.5));
+        assert_eq!(power.sample(&sys, at(15)), Some(0.0));
+        fs::write(&energy, "1000")?;
+        assert_eq!(power.sample(&sys, at(20)), None);
+        assert_eq!(power.sample(&sys, at(60)), None);
+        fs::remove_file(&energy)?;
+        assert_eq!(power.sample(&sys, at(65)), None);
+        fs::write(&energy, "2000")?;
+        assert_eq!(power.sample(&sys, at(70)), None);
+        fs::remove_dir_all(sys)
+    }
 
     #[test]
     fn ram_subtracts_available_before_rounding() {

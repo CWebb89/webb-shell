@@ -1,4 +1,4 @@
-//! "poll": bar only. "lock": bar + GPU. "monitor": bar + RAM/disk + GPU.
+//! "poll": bar only. "lock": bar + GPU. "monitor": bar + RAM/disk + optional package watts + GPU.
 //! "record": independent recorder check; never samples hardware.
 //! Quickshell schedules reads and closes the pipe on exit.
 mod gpu;
@@ -8,7 +8,7 @@ mod recorder;
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 #[derive(Default)]
 struct Cpu {
@@ -153,6 +153,7 @@ fn serve(
     let hwmon = sys.join("class/hwmon");
     let mut gpu = gpu::Gpu::default();
     let mut cpu = Cpu::default();
+    let mut package = monitor::PackagePower::default();
     let mut sensors = Sensors::default();
     let mut refresh = Instant::now();
     for line in input.lines() {
@@ -189,6 +190,11 @@ fn serve(
         if request == "monitor" {
             let (ram, used, disk, taken) = details();
             frame.push_str(&format!(",{ram},{used},{disk},{taken}"));
+            if let Some(watts) = package.sample(&sys, SystemTime::now()) {
+                frame.push_str(&format!(",{watts:.3}"));
+            }
+        } else {
+            package = monitor::PackagePower::default();
         }
         if request == "poll" {
             gpu = gpu::Gpu::default();
