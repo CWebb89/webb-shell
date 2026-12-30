@@ -1,13 +1,13 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import "../state"
+import "../theme"
 
-// 3D-printing wallpaper switch: the new wallpaper rises from the bottom as the
-// hotend climbs, covering the old. On completion awwww+matugen set the real
-// wallpaper underneath, the overlay stays up until that lands, then it unmaps
-// so the new wallpaper is simply there — no flash, no fade, no visible switch.
+// Print over the desktop, then uncover Background after set-wallpaper.sh
+// has written the new path and the incoming still has faded in.
 PanelWindow {
     id: root
 
@@ -26,21 +26,30 @@ PanelWindow {
         anchors.fill: parent
 
         readonly property int totalMs: 15000
-        property real progress: 0.0      // 0..1
+        readonly property int passes: 26
+        property int completed: 0
+        property real lift: 0
+        property real travel: 0
         property bool running: false
 
-        // bottom->top frontier (where the nozzle tip sits)
-        readonly property real frontierY: content.height * (1.0 - progress)
-        // serpentine head x
-        readonly property real travelled: progress * 26
-        readonly property int currentRow: Math.floor(travelled)
-        readonly property real fx: currentRow % 2 === 0 ? (travelled - currentRow) : 1.0 - (travelled - currentRow)
-        readonly property real headX: fx * content.width
+        // Round shared boundaries, not strip heights: even on odd-sized
+        // outputs there is neither a gap nor an overlap between passes.
+        readonly property int bedY: Math.round(height * (passes - completed) / passes)
+        readonly property int layerY: Math.max(0, Math.round(height * (passes - completed - 1) / passes))
+        readonly property bool forward: completed % 2 === 0
+        readonly property int tipX: Math.round(width * (forward ? travel : 1 - travel))
+        readonly property real tipY: bedY + (layerY - bedY) * lift
 
         Connections {
             target: Popups
             function onPrintAnimRunningChanged() {
-                if (Popups.printAnimRunning) { content.running = true; content.progress = 0.0; anim.restart() }
+                if (Popups.printAnimRunning) {
+                    content.completed = 0
+                    content.travel = 0
+                    content.lift = 0
+                    content.running = true
+                    anim.restart()
+                }
             }
         }
 
@@ -50,9 +59,9 @@ PanelWindow {
             focus: content.running
             Keys.priority: Keys.BeforeItem
             Keys.onPressed: function(event) {
-                if (event.key === Qt.Key_Escape) {
+                if (event.key === Qt.Key_Escape && content.running) {
                     event.accepted = true
-                    content.progress = 1.0
+                    anim.stop()
                     content.finishPrint()
                 }
             }
@@ -66,15 +75,13 @@ PanelWindow {
 
         function finishPrint() {
             content.running = false
-            // set the real wallpaper, keep the overlay up until it's applied.
-                // The palette is about to be seeded from the image again, so
-                // the picker's Seed card must stop claiming to be the applied
-                // source — unless a hand-edited palette owns the colours, in
-                // which case set-wallpaper.sh re-renders it instead.
-                if (ShellConfig.matugenSource !== "palette") {
-                    ShellConfig.matugenSource = "wallpaper"
-                    ShellConfig.persistTheme()
-                }
+            content.completed = content.passes
+            content.travel = 0
+            // Keep a hand-edited palette; otherwise re-seed from the image.
+            if (ShellConfig.matugenSource !== "palette") {
+                ShellConfig.matugenSource = "wallpaper"
+                ShellConfig.persistTheme()
+            }
             commitProc.command = ["bash", Quickshell.shellDir + "/bin/set-wallpaper.sh",
                                   Popups.printTarget, ShellConfig.matugenScheme, ShellConfig.matugenMode]
             commitProc.running = true
@@ -86,48 +93,128 @@ PanelWindow {
             onExited: ShellState.wallpaperChanged()
         }
 
-        // reveal the (already-set) new wallpaper underneath only after it landed
+        // Cover the background reload and its still-image crossfade.
         Timer { id: revealTimer; interval: 600; onTriggered: Popups.printAnimRunning = false }
 
-        // the new wallpaper, revealed bottom-up (covers the old)
-        Item {
-            anchors.bottom: parent.bottom
-            width: content.width
-            height: content.height * content.progress
-            clip: true
-            Image {
-                anchors.bottom: parent.bottom
-                width: content.width
-                height: content.height
-                source: Popups.printTarget
-                fillMode: Image.PreserveAspectCrop
-                sourceSize.width: content.width
-                sourceSize.height: content.height
-                cache: false
+        // Keep the uncached image through the reveal hold, not just motion.
+        Loader {
+            anchors.fill: parent
+            active: Popups.printAnimRunning && content.width > 0 && content.height > 0
+
+            sourceComponent: Item {
+                // The image stays fixed in screen coordinates. Only its
+                // scissor advances, once per completed pass.
+                Item {
+                    y: content.bedY
+                    width: content.width
+                    height: content.height - y
+                    clip: true
+
+                    Image {
+                        id: wallpaper
+                        anchors.bottom: parent.bottom
+                        width: content.width
+                        height: content.height
+                        source: Popups.printTarget
+                        fillMode: Image.PreserveAspectCrop
+                        sourceSize.width: content.width
+                        sourceSize.height: content.height
+                        cache: false
+                    }
+                }
+
+                // Only the part of the current pass behind the tip is visible.
+                Item {
+                    x: content.forward ? 0 : content.tipX
+                    y: content.layerY
+                    width: content.forward ? content.tipX : content.width - content.tipX
+                    height: content.bedY - y
+                    clip: true
+
+                    // Software Qt Quick has no texture provider. Only that
+                    // backend needs a second, equally bounded image.
+                    Loader {
+                        active: GraphicsInfo.api === GraphicsInfo.Software
+                        x: -parent.x
+                        y: -parent.y
+                        width: content.width
+                        height: content.height
+                        sourceComponent: Image {
+                            source: wallpaper.source
+                            fillMode: wallpaper.fillMode
+                            sourceSize: wallpaper.sourceSize
+                            cache: false
+                        }
+                    }
+
+                    // Default pass-through samples the existing texture without
+                    // an offscreen layer. Qt rounds odd crop offsets down.
+                    ShaderEffect {
+                        property var source: wallpaper
+                        width: wallpaper.paintedWidth
+                        height: wallpaper.paintedHeight
+                        x: Math.floor((content.width - width) / 2) - parent.x
+                        y: Math.floor((content.height - height) / 2) - parent.y
+                    }
+
+                    // A narrow glint on the newest material, trailing the tip.
+                    Rectangle {
+                        width: hotend.width * 0.5
+                        height: 1
+                        x: content.forward ? parent.width - width : 0
+                        rotation: content.forward ? 0 : 180
+                        opacity: 0.3
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: "transparent" }
+                            GradientStop { position: 1; color: Colors.textPrimary }
+                        }
+                    }
+                }
+
+                Image {
+                    id: hotend
+                    width: Math.round(Math.min(content.width, content.height) / 6)
+                    height: Math.round(width * 299 / 306)
+                    source: "file://" + Quickshell.shellDir + "/assets/hotend.png"
+                    cache: false
+                    // The brass tip ends at (153, 296) in the 306×299 asset.
+                    // Allow the carriage to leave the screen, not the nozzle path.
+                    x: content.tipX - width / 2
+                    y: content.tipY - height * 296 / 299
+                    visible: content.running
+                }
             }
         }
 
-        // hotend rides the frontier
-        Image {
-            id: hotend
-            readonly property real s: Math.min(content.width, content.height) / 900.0
-            width: Math.round(150 * s)
-            height: Math.round(150 * s)
-            source: "file://" + Quickshell.shellDir + "/assets/hotend.png"
-            cache: false
-            x: Math.min(Math.max(content.headX - width * 0.5, 0), content.width - width)
-            y: content.frontierY - height
-            z: 100
-            visible: content.running
-        }
-
-        NumberAnimation {
+        SequentialAnimation {
             id: anim
-            target: content
-            property: "progress"
-            from: 0.0; to: 1.0
-            duration: content.totalMs
-            easing.type: Easing.Linear
+            loops: content.passes
+            // Lift at the edge before extruding. The shallow S curve keeps
+            // most of each traverse at cruise speed with short end ramps.
+            NumberAnimation {
+                id: rise
+                target: content
+                property: "lift"
+                from: 0; to: 1
+                duration: Anim.duration(Anim.instant)
+                easing.type: Easing.InOutQuad
+            }
+            NumberAnimation {
+                target: content
+                property: "travel"
+                from: 0; to: 1
+                duration: Math.round(content.totalMs / content.passes) - rise.duration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.14, 0, 0.86, 1, 1, 1]
+            }
+            ScriptAction {
+                script: {
+                    content.completed++
+                    content.travel = 0
+                    content.lift = 0
+                }
+            }
             onFinished: content.finishPrint()
         }
     }
