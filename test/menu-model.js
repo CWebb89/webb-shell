@@ -6,7 +6,14 @@ const M = require('../src/menu/MenuModel.js')
 
 const jsonc = fs.readFileSync(path.join(__dirname, '..', 'src', 'menu', 'menu.jsonc'), 'utf8')
 const base = M.parse(jsonc)
-assert.ok(Object.keys(base.items).length > 300, 'menu.jsonc should parse to a full tree')
+// The 155 former shortcut children now live in the on-demand reference.
+const shortcuts = require('../src/menu/keybinds.json')
+assert.ok(base.order.length >= 231, 'the full non-shortcut menu and clock toggle must parse')
+assert.ok(base.order.length + Object.values(shortcuts).flat().length > 385,
+  'the menu and its separate shortcut reference retain full coverage')
+assert.strictEqual(base.items['settings.bar.modules.datetime'].checked, 'bar_in datetime')
+assert.strictEqual(base.items['settings.bar.modules.datetime'].action,
+  '@shellDir@/bin/bar-config.sh toggle datetime center')
 assert.strictEqual(base.items.apps.provider, 'apps', 'apps node declares provider')
 
 const rows = [
@@ -59,7 +66,13 @@ assert.deepStrictEqual(M.search(base, ''), [], 'empty query yields no hits')
 assert.deepStrictEqual(M.search(base, 'zzzz-nothing'), [], 'missing query yields no hits')
 
 assert.strictEqual(M.pathOf(base, 'system.session.lock'), 'System \u203a Session', 'breadcrumb walks ancestors')
-assert.strictEqual(M.pathOf(base, 'reference.binds.hyprland.term'), 'Reference \u203a Keybinds \u203a Hyprland', 'keybind breadcrumb names its section and category')
+assert.strictEqual(M.pathOf(base, 'settings.bar.modules.datetime'), 'Settings › Bar › Modules',
+  'three-level breadcrumb names its section and category')
+assert.strictEqual(M.pathOf(base, 'reference.binds'), 'Reference')
+assert.strictEqual(M.search(base, 'keybinds')[0].open, 'keybinds')
+assert.strictEqual(M.resolveRoute(base, 'binds'), 'reference.binds')
+assert.strictEqual(M.childrenOf(base, 'reference.binds').length, 0,
+  'selecting Keybinds hands off directly, not to a submenu')
 assert.strictEqual(M.pathOf(base, 'system'), '', 'top-level entry has no breadcrumb')
 
 const exprs = M.guardExpressions(base)

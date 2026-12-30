@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge" alt="License">
   <img src="https://img.shields.io/badge/Quickshell-0.3.2-7aa2f7?style=for-the-badge" alt="Quickshell">
   <img src="https://img.shields.io/badge/Qt_6-QML-41cd52?style=for-the-badge&logo=qt&logoColor=white" alt="Qt 6">
-  <img src="https://img.shields.io/badge/bar_modules-19-7dcfff?style=for-the-badge" alt="19 bar modules">
+  <img src="https://img.shields.io/badge/bar_modules-20-7dcfff?style=for-the-badge" alt="20 bar modules">
   <img src="https://img.shields.io/badge/IPC_targets-24-bb9af7?style=for-the-badge" alt="24 IPC targets">
   <img src="https://img.shields.io/badge/Hyprland-Wayland-58e1ff?style=for-the-badge" alt="Hyprland">
   <img src="https://img.shields.io/github/last-commit/CWebb89/webb-shell?style=for-the-badge&color=teal" alt="Last commit">
@@ -33,8 +33,8 @@
 
 ---
 
-webb-shell is a desktop shell for [Hyprland](https://hyprland.org/). One bar, 19
-modules you can drag anywhere in it, and 25 popup panels: a command menu, file
+webb-shell is a desktop shell for [Hyprland](https://hyprland.org/). One bar, 20
+modules you can drag anywhere in it, and 26 popup panels: a command menu, file
 search, audio and media, Wi-Fi, Bluetooth, a system monitor, a calendar, a
 wallpaper carousel, a theme picker, a notification daemon, a lock screen and a
 Polkit agent.
@@ -155,7 +155,7 @@ still missing.
 
 ## ✦ What it puts on screen
 
-The bar is a catalogue of 19 modules. Each one is either always visible, or hides
+The bar is a catalogue of 20 modules. Each one is either always visible, or hides
 itself when it has nothing to say — and the whole arrangement is yours to change
 from Bar Settings, including per-module placement and which section of the bar it
 belongs to.
@@ -174,13 +174,17 @@ belongs to.
 | **System** | CPU and GPU temperature, load, fan, memory, disk, per-core |
 | **USB Storage** | Mounted drives with safe eject — hidden when there are none |
 | **Battery** | Charge card, and it raises itself when the battery is low |
-| **Clock** | The clock OSD |
+| **Date & Time** | Minute-resolution clock, weekday and date; click for the clock OSD |
+| **Clock OSD** | Icon-only shortcut to the same OSD (`SUPER+C`) |
 | **Glance** | Month calendar and weather, hourly and daily |
 | **Notifications** | Notification history you can read and prune |
 | **Wallpaper** | Full-screen carousel over your wallpaper directory |
 | **Theme Scheme** | matugen scheme picker: tints, variants, plus a Seed card for a colour you pick and a Custom palette editor for all 50 tokens, with saved palettes as cards |
 | **Menu** | The `SUPER+D` command menu |
 | **Bar Settings** | Drag-and-drop bar layout, module palette, tray filter |
+
+Add **Date & Time** from Available in `SUPER+SHIFT+B`. It starts in the center;
+drag it to another section or remove it without disabling the OSD.
 
 Not everything is a bar module. There is also a lock screen, a Polkit agent, a
 notification daemon with toasts and Do-Not-Disturb, reminders, a tray menu, and a
@@ -195,8 +199,17 @@ text on the clipboard.
 
 ## ✦ The menu
 
-`SUPER+D` opens a menu whose entire contents live in `src/menu/menu.jsonc` — 382
-rows, and the logic that reads them is a pure JS module with no QML in it. Eight
+`SUPER+D` → **Reference → Keybinds** (or search for “keys”) opens the large
+shortcut browser. Type to filter by app, action or chord. Tab and Shift+Tab
+switch sections; arrows and Page Up/Down move through results. Click or press
+Enter to copy a shortcut, never to execute it. Esc clears the query, then closes.
+
+Each open reads Hyprland’s registered bindings once. `src/menu/keybinds.json`
+supplies labels for undescribed desktop chords, the offline fallback, and the
+curated app references. These are not live inspections of each application's
+plugins or remaps. Browser shortcuts are excluded.
+
+The command tree lives in `src/menu/menu.jsonc`, with its logic in pure JS. Eight
 sections hold them: **Apps**, **Panels**, **System**, **Settings**, **Software**,
 **Services**, **Capture**, **Reference**. A row belongs under Panels when it
 raises a shell surface; anything that changes shell or desktop configuration
@@ -410,7 +423,7 @@ qs -p /path/to/webb-shell ipc call <target> <fn> [args]
 | `reminder` | `set` `open` `list` `clear` |
 | `screenshot` | `full` `region` `window` |
 | `print` | `start <path>` |
-| `keybinds` | `open` |
+| `keybinds` | `open` `hide` |
 | `history` | `open` |
 | `dmenu` | `select <options> <selection-file> <done-file> <prompt>` |
 

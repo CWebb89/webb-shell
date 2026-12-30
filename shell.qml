@@ -25,6 +25,23 @@ ShellRoot {
     ReminderPopup {}
     DimOverlay {}
 
+    // Keep the reference and both lists alive only through the exit fade.
+    Loader {
+        id: shortcuts
+        property bool keepForFade: false
+        active: Popups.keybindsOpen || keepForFade
+        source: "src/popups/KeybindsPopup.qml"
+        onLoaded: keepForFade = true
+        Connections {
+            target: shortcuts.item
+            ignoreUnknownSignals: true
+            function onVisibleChanged() {
+                if (shortcuts.item && !shortcuts.item.visible)
+                    shortcuts.keepForFade = false
+            }
+        }
+    }
+
     // The reader half of SleepMonitor. A sleep cycle means the screen is locked
     // both going in and coming back: the first so nothing is on screen for the
     // moment before the panel is off, the second as the net for a sleep this
@@ -286,17 +303,8 @@ ShellRoot {
 
     IpcHandler {
         target: "keybinds"
-        function open(): void {
-            if (Popups.lockOpen)
-                return
-            if (Popups.menuOpen && Popups.dmenuSelectionFile !== "")
-                return
-            BarModules.whenMounted("menu", function() {
-                Popups.closeAll()
-                Popups.menuRoute = "binds"
-                Popups.menuOpen = true
-            })
-        }
+        function open(): void { Popups.showKeybinds() }
+        function hide(): void { Popups.keybindsOpen = false }
     }
 
     IpcHandler {

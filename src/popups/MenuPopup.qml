@@ -357,6 +357,15 @@ PanelWindow {
             return
         }
         pendingRoute = ""
+        if (id === "reference.binds") {
+            // Route resolution runs inside onVisibleChanged. Finish mapping
+            // the menu before the hand-off closes it.
+            Qt.callLater(function() {
+                if (Popups.menuOpen)
+                    Popups.showKeybinds()
+            })
+            return
+        }
         navStack = []
         filterText = ""
         activeMenu = (id && menuData.items[id] && menuData.items[id].kind === "submenu") ? id : "root"
@@ -414,7 +423,9 @@ PanelWindow {
     }
 
     function handOff(name) {
-        if (name === "bar")
+        if (name === "keybinds")
+            Popups.showKeybinds()
+        else if (name === "bar")
             ShellState.barVisible = !ShellState.barVisible
         else if (name.length)
             BarModules.toggle(name + "Open")
@@ -693,7 +704,6 @@ PanelWindow {
                     Behavior on opacity { AnimNumber { type: Anim.fast } }
 
                     property bool hovered: false
-                    readonly property bool isBind: String(modelData.parent || "").split(".").indexOf("binds") >= 0
                     readonly property string comboLabel: {
                         var s = modelData.label
                         var i = s.indexOf(" \u00b7 ")
@@ -734,30 +744,8 @@ PanelWindow {
                             visible: modelData.iconUrl === "" && modelData.icon !== ""
                         }
 
-                        Rectangle {
-                            id: bindChip
-                            visible: isBind
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: bindChipText.implicitWidth + Metrics.spacing * 2
-                            height: 30
-                            radius: Metrics.radiusSmall
-                            color: Colors.accentDim
-                            border.width: Metrics.borderWidth
-                            border.color: Colors.outlineVariant
-
-                            AppText {
-                                id: bindChipText
-                                anchors.centerIn: parent
-                                variant: "body"
-                                font.bold: true
-                                color: Colors.accent
-                                text: comboLabel
-                            }
-                        }
-
                         AppText {
                             id: comboText
-                            visible: !isBind
                             anchors.verticalCenter: parent.verticalCenter
                             width: root.dmenuActive
                                   ? parent.width - parent.spacing - (rowIcon.visible ? rowIcon.width : 0)
@@ -779,8 +767,7 @@ PanelWindow {
                                             - (rowIcon.visible ? rowIcon.width : 0)
                                             - checkSlot.width
                                             - chevSlot.width
-                                            - (isBind ? bindChip.width + Metrics.spacing
-                                                      : comboText.implicitWidth + Metrics.spacing)
+                                            - (comboText.implicitWidth + Metrics.spacing)
                                             - (crumbText.visible ? crumbText.width + Metrics.spacing : 0))
                                   : 0
                             elide: Text.ElideRight

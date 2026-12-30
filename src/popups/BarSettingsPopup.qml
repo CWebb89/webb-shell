@@ -932,6 +932,7 @@ PanelWindow {
                         }
 
                         Column {
+                            visible: BarModules.hasPopup(root.selectedId)
                             spacing: 5
 
                             AppText {
@@ -952,6 +953,7 @@ PanelWindow {
                         }
 
                         Column {
+                            visible: BarModules.hasPopup(root.selectedId)
                             spacing: 5
 
                             AppText {

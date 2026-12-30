@@ -33,7 +33,7 @@ QtObject {
     // Which section a module joins when it is added from BarSettingsPopup. The
     // menu rows name their section explicitly, since they cannot read this.
     readonly property var catalogue: [
-        { id: "workspaces", section: "left", label: "Workspaces", hint: "Hyprland workspace digits",
+        { id: "workspaces", section: "left", label: "Workspaces", hint: "Click a number to focus its workspace",
           widget: "src/bar/widgets/WorkspacesButton.qml",
           popupKey: "", popup: "", anchor: "" },
         { id: "recording", section: "right", label: "Recording", hint: "Pulsing dot while a recorder runs",
@@ -72,7 +72,10 @@ QtObject {
           widget: "src/bar/widgets/BatteryButton.qml",
           popupKey: "batteryOpen", popup: "src/popups/OsdBattery.qml",
           anchor: "top-right", keepLoaded: true },
-        { id: "clock", section: "center", label: "Clock", hint: "OSD clock card",
+        { id: "datetime", section: "center", label: "Date & Time", hint: "Time and date; click for the clock OSD",
+          widget: "src/bar/widgets/DateTimeWidget.qml",
+          popupKey: "", popup: "", anchor: "" },
+        { id: "clock", section: "center", label: "Clock OSD", hint: "Icon for the corner clock",
           widget: "src/bar/widgets/ClockButton.qml",
           popupKey: "clockOpen", popup: "src/popups/OsdClock.qml", anchor: "top-left" },
         { id: "glance", section: "right", label: "Glance", hint: "Calendar and weather",

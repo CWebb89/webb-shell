@@ -9,6 +9,7 @@ QtObject {
     property bool clockOpen: false
     property bool softwareOpen: false
     property bool menuOpen: false
+    property bool keybindsOpen: false
     property string menuRoute: ""
     property bool lockOpen: false
     property bool audioOpen: false
@@ -45,14 +46,14 @@ QtObject {
     // lockOpen are not members. closeAll() runs on every popup open, so listing
     // lockOpen would silently UNLOCK the screen whenever any panel opened;
     // engageLock() dismisses the others instead. menuOpen is both the
-    // menu/keybinds/history overlay and the dmenu palette; closeAll() closes it
+    // menu/history overlay and the dmenu palette; closeAll() closes it
     // only when no dmenu session is live, since dropping a live session here
     // would skip writeResult() and hang the calling script.
     readonly property var exclusiveKeys: ["softwareOpen", "wallpaperOpen", "clockOpen",
                                           "glanceOpen", "audioOpen", "wifiOpen", "btOpen",
                                           "systemMonitorOpen", "findOpen",
                                           "schemeOpen", "reminderOpen", "notifOpen",
-                                          "usbOpen", "barSettingsOpen",
+                                          "usbOpen", "barSettingsOpen", "keybindsOpen",
                                           "notesOpen"]
 
     function closeAll() {
@@ -68,6 +69,13 @@ QtObject {
     function engageLock() {
         closeAll()
         root.lockOpen = true
+    }
+
+    function showKeybinds() {
+        if (root.lockOpen || root.dmenuSelectionFile !== "" || root.keybindsOpen)
+            return
+        root.closeAll()
+        root.keybindsOpen = true
     }
 
     function toggleExclusive(key) {
