@@ -113,13 +113,15 @@ PanelWindow {
     }
 
     color: "transparent"
+    // Finish fading before unmapping: otherwise the compositor can keep
+    // the last opaque frame on screen through Studio's one-shot capture.
     visible: Popups.menuOpen || card.opacity > 0
     focusable: true
     exclusionMode: ExclusionMode.Ignore
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "webb-shell:menu"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.keyboardFocus: Popups.menuOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     anchors {
         top: true

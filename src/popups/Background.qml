@@ -30,6 +30,33 @@ Item {
 
     property string currentBackground: ""
 
+    // Flat saved PNGs share the existing background surface. No session
+    // capture, input overlay, window following or live shader while pinned.
+    readonly property string album: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share")
+                                    + "/webb-shell/stickers/"
+    property var placements: []
+    property var attachments: []
+    readonly property string wallpaperKey: currentBackground ? Qt.md5(currentBackground) : ""
+    FileView {
+        id: pins
+        path: root.album + "desktop.json"
+        printErrors: false
+        onLoaded: {
+            try {
+                const records = JSON.parse(text())
+                root.placements = records.filter(p => /^[0-9a-f]{64}\.png$/.test(p.file)
+                        && [p.width, p.x, p.y, p.angle].every(Number.isFinite)
+                        && p.width > 0 && p.width <= 1.5).slice(0, 12)
+            } catch (error) {
+                root.placements = []
+            }
+        }
+    }
+    Connections {
+        target: Popups
+        function onPlacementsChanged() { pins.reload() }
+    }
+
     // The still that is being replaced, kept on screen under the incoming one
     // for the length of the crossfade. Only a still-to-still change is worth
     // crossfading: a video or GIF has its own motion, and holding its last frame
@@ -205,6 +232,17 @@ Item {
                 sourceSize.width: panel.width
                 sourceSize.height: panel.height
                 opacity: status === Image.Ready ? 1 : 0
+                id: stillImage
+                function acknowledge() {
+                    if (status === Image.Ready && opacity === 1 && still && Popups.printAnimRunning)
+                        Popups.wallpaperReady(root.currentBackground, panel.screen.name)
+                }
+                onOpacityChanged: acknowledge()
+                onStatusChanged: acknowledge()
+                Connections {
+                    target: ShellState
+                    function onWallpaperChanged() { stillImage.acknowledge() }
+                }
 
                 Behavior on opacity { AnimNumber { type: Anim.standard } }
             }
@@ -237,6 +275,54 @@ Item {
                     item.resumePosition = panel.resumePosition
                     item.coverRequested = Qt.binding(function() { return panel.coverRequested })
                     item.source = Qt.binding(function() { return WallpaperMedia.localUrl(root.videoSource) })
+                }
+            }
+
+            // Beneath all stickers, never above application windows. A
+            // setting change restores the intact still without editing it.
+            Repeater {
+                model: panel.coverRequested || !ShellConfig.stayPeeled || !stillImage.still
+                       || stillImage.status !== Image.Ready ? []
+                       : root.placements.concat(root.attachments).filter(p => {
+                           const b = p.bed
+                           return b && b.screen === panel.screen.name && b.key === root.wallpaperKey
+                               && [b.x, b.y, b.w, b.h, b.aspect].every(Number.isFinite)
+                               && b.aspect > 0 && b.aspect < 32 && b.w > 0 && b.w <= 1.01 && b.h > 0 && b.h <= 1.01
+                       })
+                delegate: StickerBed {
+                    required property var modelData
+                    path: modelData.file ? root.album + modelData.file : modelData.path
+                    bed: modelData.bed
+                    imageAspect: stillImage.paintedWidth / Math.max(1, stillImage.paintedHeight)
+                    opacity: stillImage.opacity
+                }
+            }
+
+            Repeater {
+                model: panel.coverRequested ? [] : root.placements.filter(p => p.screen === panel.screen.name)
+                delegate: Image {
+                    id: pinned
+                    required property var modelData
+                    source: WallpaperMedia.localUrl(root.album + modelData.file)
+                    sourceSize: Qt.size(1024, 1024)
+                    fillMode: Image.PreserveAspectFit
+                    cache: false
+                    asynchronous: true
+                    width: panel.width * modelData.width
+                    height: width * implicitHeight / Math.max(1, implicitWidth)
+                    x: panel.width * modelData.x - width / 2
+                    y: panel.height * modelData.y - height / 2
+                    rotation: modelData.angle
+                    visible: Popups.stickerPlacement?.id !== modelData.id
+                    TapHandler {
+                        onTapped: {
+                            if (Popups.lockOpen || Popups.printAnimRunning || Popups.dmenuSelectionFile)
+                                return
+                            Popups.stickerPlacement = Object.assign({}, pinned.modelData,
+                                    {path: root.album + pinned.modelData.file})
+                            BarModules.show("stickerCollectionOpen")
+                        }
+                    }
                 }
             }
         }

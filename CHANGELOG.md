@@ -7,6 +7,18 @@ All notable changes to webb-shell, oldest release last. The format follows
 
 ### Added
 
+- **Sticker Studio and Collection.** Freeze one screen, select an object or
+  trace a cutout, then copy, save or pin it. Desktop pins persist; window
+  stickers and live mirrors last for the session. The collection opens
+  without a screen capture. Optional local MobileSAM and BiRefNet models
+  supplement manual selection.
+- **Sticker Backing** in Settings → Theme defaults to **Stay Peeled**.
+  Moving a wallpaper cutout leaves its original shape behind. **Fill Back In**
+  restores the view without moving the sticker or editing the image.
+- **Wallpaper transitions.** Choose 3D Print (default), Outline, Contagion
+  or Automatic. Press **1–4** in the carousel to override the saved style
+  for one selection. Automatic prefers a subject outline; Contagion always
+  spreads from scattered seeds.
 - **Software Manager now uses a native Rust administrative backend instead of
   Kitty for package operations.** The unprivileged user service
   (`webb-backend`) exposes typed operations over the existing session D-Bus
@@ -44,6 +56,10 @@ All notable changes to webb-shell, oldest release last. The format follows
 
 ### Changed
 
+- **Wallpaper picker.** Super+W opens the original carousel; Tab switches
+  layouts for that visit. Still previews and video posters use a bounded
+  thumbnail cache. Outline preparation follows the highlighted image and
+  does not block selection.
 - **System telemetry:** one unprivileged Rust worker reads CPU load, package
   temperature and fan speeds instead of starting three Bash readers every five
   seconds. It reads RAM and disk usage while System Monitor is open, and
@@ -66,6 +82,8 @@ All notable changes to webb-shell, oldest release last. The format follows
 
 ### Fixed
 
+- **Sticker Studio** waits for the menu or wallpaper picker to close before
+  freezing the screen, so the outgoing panel no longer appears in the grab.
 - **Transaction ownership now survives administrative service restarts.** An
   authorized mutation runs in an independent root `systemd-run` transient
   worker with a durable fsynced journal under

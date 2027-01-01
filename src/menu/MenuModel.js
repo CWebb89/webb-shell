@@ -615,8 +615,13 @@ pkg_has() {
     return 0
 }
 
-# Cache configured bar modules.
-__webb_bar=" $(jq -r '[ (.bar.layout // {}) | .[]? | .[]? ] | join(" ")' "\${WEBB_SHELL_CONFIG:-$HOME/.config/webb-shell/config.json}" 2>/dev/null) "
+# All checkmarks come from one config read.
+read -r __webb_style __webb_backing __webb_bar <<< "$(jq -r '
+    [ (if (.wallpaperTransition == "peel" or .wallpaperTransition == "bloom" or .wallpaperTransition == "auto")
+       then .wallpaperTransition else "print" end),
+      (if .stickerBacking == "filled" then "filled" else "peeled" end), ((.bar.layout // {}) | .[]? | .[]?) ]
+    | join(" ")' "\${WEBB_SHELL_CONFIG:-$HOME/.config/webb-shell/config.json}" 2>/dev/null)"
+: "\${__webb_style:=print}" "\${__webb_backing:=peeled}"
 
 bar_in() {
     [[ " $__webb_bar " == *" $1 "* ]]

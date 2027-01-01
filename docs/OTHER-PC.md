@@ -468,6 +468,8 @@ local function wb(target, fn) return "qs -p " .. shellDir .. " ipc call " .. tar
 
 hl.bind(mainMod .. " + D",         hl.dsp.exec_cmd(wb("menu", "toggle")))
 hl.bind(mainMod .. " + W",         hl.dsp.exec_cmd(wb("wallpaper", "toggle")))
+hl.bind(mainMod .. " + S",         hl.dsp.exec_cmd(wb("stickers", "toggle")))
+hl.bind(mainMod .. " + ALT + S",   hl.dsp.exec_cmd(wb("stickers", "album")))
 hl.bind(mainMod .. " + G",         hl.dsp.exec_cmd(wb("glance", "toggle")))
 hl.bind(mainMod .. " + C",         hl.dsp.exec_cmd(wb("clock", "toggle")))
 hl.bind(mainMod .. " + H",         hl.dsp.exec_cmd(wb("battery", "toggle")))
@@ -570,6 +572,11 @@ same layer. Remove it from `autostart.lua` and stop it:
 ```fish
 systemctl --user stop awww-daemon   # or whatever it is named
 ```
+
+Wallpaper thumbnails need FFmpeg and Python 3. For [Sticker Studio](../README.md#sticker-studio)
+and wallpaper cutouts, also provide Pillow and NumPy. The optional local
+models are not bundled. Saved stickers and pins live in
+`${XDG_DATA_HOME:-~/.local/share}/webb-shell/stickers/`, not in the checkout.
 
 Video wallpapers need `qt6-multimedia` and `qt6-multimedia-ffmpeg`, both of
 which are in the installer's runtime list.

@@ -188,7 +188,8 @@ drag it to another section or remove it without disabling the OSD.
 
 Not everything is a bar module. There is also a lock screen, a Polkit agent, a
 notification daemon with toasts and Do-Not-Disturb, reminders, a tray menu, and a
-3D-printing wallpaper transition that plays when a print starts.
+choice of four still-wallpaper transitions. [Sticker Studio](#sticker-studio)
+can freeze the focused screen and turn a selection into a transparent PNG.
 
 **Text from Screen** (`bin/ocr.sh`) picks a region, runs tesseract and puts the
 text on the clipboard.
@@ -314,6 +315,8 @@ notification daemon, and the wallpaper record.
 | | |
 | --- | --- |
 | **Required** | `quickshell` 0.3.2, `matugen`, `jq`, `NetworkManager`, `wireplumber`, `bluez`, `udisks2`, `grim`, `slurp`, `wl-clipboard` |
+| **Wallpaper previews** | `ffmpeg` and Python 3 |
+| **Sticker Studio and image analysis** | Python 3, Pillow, NumPy and a user systemd session; optional local models below |
 | **Video wallpapers** | `qt6-multimedia`, `qt6-multimedia-ffmpeg`; `ffmpeg` with `libvpx` and `ffprobe` for lossless display-sized copies and previews |
 | **Media control** | `Quickshell.Services.Mpris` (ships with Quickshell), and `mpv-mpris` for video played through mpv |
 | **Optional** | `pavucontrol-qt`, `fd`, `fzf`, `tesseract`, `zbar`, `gpu-screen-recorder`, `cliphist`, `hyprpicker`, `localsend` |
@@ -323,7 +326,96 @@ The shell deliberately has no Wi-Fi QR row — NetworkManager will not hand a PS
 to an unprivileged process, and a QR without the password is not worth a menu
 entry.
 
-Videos skip the still-image print transition. Picking one plays the original
+### Wallpaper transitions
+
+In **Super+D → Settings → Theme → Wallpaper Transition**, choose **3D Print**
+(default), **Outline · Sticker Peel**, **Contagion · Pixel Bloom** or
+**Automatic**. **Super+W** opens the original carousel; **Tab** switches
+to the skewed rail for this open only. **Enter** uses the saved style.
+**1 / 2 / 3 / 4** apply the current still with Print, Outline, Contagion or
+Automatic respectively, without changing the default.
+
+Outline and Automatic prepare only the highlighted still after a pause,
+using its alpha or salient point prompts for MobileSAM. Moving on or
+closing cancels preparation. **Enter** never waits for inference. Outline
+traces and fills a prepared subject, or inks the image edges and rolls the
+print flat. Automatic traces a prepared subject. On a cache miss it tries a
+small, local contour pass while sketching the artwork, then falls back to
+larger, centre-weighted pixel colonies if no clear subject emerges. Bloom
+always spreads from scattered seeds. To prepare a
+high-quality outline with BiRefNet, press **W** and wait for **Outline
+prepared** before applying. Maps and negative decisions are cached under
+`$XDG_CACHE_HOME/webb-shell/fields-v1` (96 MiB, at most 120 map/metadata files).
+In **Panels → Wallpaper**, press **S** on a still to preview a sticker. Click
+a subject, use **arrows** and **Space**, or drag a closed outline. **C** to
+copy a transparent PNG, **Enter**
+to apply with that cutout, or **Esc** to leave without changing the desktop.
+Esc during playback skips to the finished wallpaper.
+
+### Sticker Studio
+
+With the [Hyprland bindings](docs/OTHER-PC.md#step-11--keybinds), **Super+S**
+freezes the focused output and **Super+Alt+S** opens the collection without
+capturing the screen. Without those bindings, use **Super+D → Panels** or
+press **T** (Studio) or **C** (collection) in the wallpaper picker.
+
+- The freeze wave highlights closed shapes. Hover or aim with the arrows
+  (Shift for fine movement); scroll to select parts or right-drag a lasso.
+  Drag to peel, or press **Enter** to lift and again to drop. Use **+ / −**
+  or the wheel to resize, **[ / ]** or Shift+wheel to rotate. **N** parks
+  an item temporarily. **C** copies the transformed PNG; **S** saves it.
+- Dropping a cutout saves it to the collection. On bare desktop it becomes
+  a persistent pin (up to 12); on a window it follows that window for this
+  session. **P** forces desktop placement. Click a desktop pin to reposition
+  it; **U** or **Delete** unpins without deleting the PNG.
+- **Super+D → Settings → Theme → Sticker Backing** controls new still
+  wallpaper cutouts. **Stay Peeled** (default) shows a shaped recess in the
+  original position while the sticker is placed. **Fill Back In** hides
+  these recesses without moving any stickers. Neither edits the wallpaper.
+  Pre-existing pins and copies from the collection have no source recess.
+- To remove a placed sticker, press **Super+S**, point at the sticker
+  on the desktop or a window and press **Delete** or **U**. The saved
+  image stays in **Super+Alt+S**.
+- Middle-drag or **V** lifts a live window mirror without hiding, moving or
+  saving the original. Window attachments and mirrors (up to eight) last
+  until the window or shell closes. In Studio, drag one again to move it,
+  flick it away or use **Delete** under the pointer. **Backspace** resets;
+  **Esc** exits without placing a held sticker.
+- Pull bare desktop about a third of the way across to roll back the
+  frozen screen and change wallpaper. **W** previews a different still;
+  **Enter** applies it and **Esc** cancels. Uses the native wallpaper backend.
+
+Saves and pins live in
+`$XDG_DATA_HOME/webb-shell/stickers/` (default `~/.local/share/webb-shell/stickers/`;
+120 stickers or 256 MiB, no automatic eviction).
+
+Inspired by [pocket-dots](https://github.com/diegoMalagrida/pocket-dots).
+Cutouts use local Python 3, Pillow and NumPy; copying requires `wl-copy`.
+Optional [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) (Apache-2.0)
+uses [Acly's MIT-tagged ONNX export](https://huggingface.co/Acly/MobileSAM/tree/0d3b403339b4674a82493d5e97964dd78089ddc8).
+Download `mobile_sam_image_encoder.onnx` and `sam_mask_decoder_multi.onnx`
+from that revision to a staging directory. With the cutout venv below in place,
+`python3 -B bin/mobilesam.py --install DIRECTORY` checks both hashes and
+adds only missing models. `python3 -B test/mobilesam.py --model` benchmarks
+synthetic fixtures. The encoder runs once per freeze; Ctrl-click adds a
+point and Alt-click excludes one. Local colour boundaries remain available
+while the encoder starts or if the models are absent. Hover previews use
+a small proxy; a grab refines the edges on the original pixels. Embeddings
+and recent point masks live in memory for this freeze only.
+For photos, **B** scans the frame once for disconnected foreground subjects;
+**R** refines a selected crop. Both are optional CPU jobs, not point-prompt
+segmentation. Touching subjects may need tracing. No automatic downloads.
+They use `birefnet-general-lite.onnx` in `~/.local/share/webb-shell/cutout/`
+and a `venv/` there containing ONNX Runtime, Pillow and NumPy. The tested
+[rembg General Lite export](https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx)
+has SHA-256 `5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333`.
+Inference requires bubblewrap (no network) and a user systemd scope
+(6 GiB RAM, 2 GiB swap limit). No model runs while the studio is closed
+except during preparation of the selected wallpaper.
+
+### Video wallpapers
+
+Videos skip still-image transitions. Picking one plays the original
 unless a lossless display-sized copy already exists. Selection never starts
 a full video conversion. To trade CPU time and disk space (up to 512 MiB)
 for lower playback memory, optionally run
@@ -363,6 +455,8 @@ One file, `~/.config/webb-shell/config.json`:
 ```json
 {
   "wallpaperDir": "/home/you/pictures/wallpapers",
+  "wallpaperTransition": "print",
+  "stickerBacking": "peeled",
   "cpuName": "AMD Ryzen 7 ...",
   "gpuName": "NVIDIA",
   "matugenColorsFile": "/home/you/.cache/matugen/webb-shell-colors.json",
@@ -375,6 +469,9 @@ One file, `~/.config/webb-shell/config.json`:
   "defaultAgent": "pi"
 }
 ```
+
+**Settings → Theme** writes `wallpaperTransition` (`print`, `peel`, `bloom`,
+`auto`) and `stickerBacking` (`peeled`, `filled`). The example shows the defaults.
 
 `wallpaperDir` may be unset, in which case the shell falls back to
 `$HOME/pictures/wallpapers`. `cpuName` and `gpuName` are labels in the system
@@ -428,6 +525,7 @@ qs -p /path/to/webb-shell ipc call <target> <fn> [args]
 | `find` | `toggle` `hide` `open <query>` |
 | `notes` | `toggle` `hide` `add <text> [subtext]` |
 | `wallpaper` | `toggle` `open` `hide` |
+| `stickers` | `toggle` (Studio) · `album` (collection) |
 | `scheme` | `toggle` `open` `hide` |
 | `clock` | `toggle` `open` `hide` |
 | `battery` | `toggle` `open` `hide` |
@@ -488,7 +586,16 @@ bash -n install.sh portabilize.sh bin/*.sh bin/webb-shell
 for f in test/*.js; do node "$f" || exit 1; done
 ```
 
-The test line globs rather than naming files, because a hand-kept list here and
+Run the image and video fixture tests separately (no model downloads):
+
+```bash
+for t in test/{mobilesam,sticker-studio,wallmaps,wallpaper-cutout}.py; do
+    python3 -B "$t" || exit 1
+done
+bash test/wallpaper-proxy.sh
+```
+
+The Node test line globs rather than naming files, because a hand-kept list here and
 in `AGENTS.md` has drifted from `test/` twice. Today it covers the menu tree,
 quick guards and search ranking, the bar config writer and drag maths, popup
 anchors, MPRIS player choice, USB udev event handling, find-backend parsing, the

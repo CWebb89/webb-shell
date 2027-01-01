@@ -6,9 +6,22 @@ QtObject {
 
     property bool glanceOpen: false
     property bool wallpaperOpen: false
+    property bool stickerStudioOpen: false
+    property bool stickerCollectionOpen: false
+    property var stickerPlacement: null
+    signal placementsChanged()
+    signal wallpaperReady(string path, string output)
+    onStickerCollectionOpenChanged: if (!stickerCollectionOpen) stickerPlacement = null
     property bool clockOpen: false
     property bool softwareOpen: false
     property bool menuOpen: false
+    onMenuOpenChanged: {
+        // Super+D during a freeze must end it, not stack behind it.
+        if (menuOpen) {
+            stickerStudioOpen = false
+            stickerCollectionOpen = false
+        }
+    }
     property bool keybindsOpen: false
     property string menuRoute: ""
     property bool lockOpen: false
@@ -25,9 +38,22 @@ QtObject {
     property bool batteryOpen: false
     // Reminder setter overlay — exclusive keyboard entry, never stacks
     property bool reminderOpen: false
-    // 3D-printing wallpaper overlay — non-exclusive (transient, never stacks)
+    // One transaction owns the target through the background handoff.
     property bool printAnimRunning: false
     property string printTarget: ""
+    property bool stickerPick: false
+
+    property string transitionOverride: ""
+
+    function startWallpaper(path, sticker, style = "") {
+        if (!path || root.lockOpen || root.printAnimRunning)
+            return
+        root.closeAll()
+        root.printTarget = path
+        root.stickerPick = sticker
+        root.transitionOverride = style
+        root.printAnimRunning = true
+    }
 
     // Tray context menu — transient, anchored under its bar icon
     property bool trayMenuOpen: false
@@ -54,7 +80,7 @@ QtObject {
                                           "systemMonitorOpen", "findOpen",
                                           "schemeOpen", "reminderOpen", "notifOpen",
                                           "usbOpen", "barSettingsOpen", "keybindsOpen",
-                                          "notesOpen"]
+                                          "notesOpen", "stickerStudioOpen", "stickerCollectionOpen"]
 
     function closeAll() {
         for (var i = 0; i < exclusiveKeys.length; i++)

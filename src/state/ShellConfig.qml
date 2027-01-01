@@ -23,6 +23,8 @@ QtObject {
     readonly property string stateDir: homeDir !== ""
         ? homeDir + "/.local/state/webb-shell" : ""
 
+    property string wallpaperTransition: "print"
+    property bool stayPeeled: true
     property string wallpaperDir: homeDir !== "" ? homeDir + "/pictures/wallpapers" : ""
     property string matugenColorsFile: homeDir !== ""
         ? homeDir + "/.cache/matugen/webb-shell-colors.json" : ""
@@ -133,6 +135,9 @@ QtObject {
             console.warn("webb-shell config parse failed:", e)
             return
         }
+        config.stayPeeled = data.stickerBacking !== "filled"
+        config.wallpaperTransition = ["peel", "bloom", "auto"].includes(data.wallpaperTransition)
+                ? data.wallpaperTransition : "print"
         config.wallpaperDir = data.wallpaperDir || config.homeDir + "/pictures/wallpapers"
         config.matugenColorsFile = data.matugenColorsFile
             || (config.homeDir !== "" ? config.homeDir + "/.cache/matugen/webb-shell-colors.json" : "")

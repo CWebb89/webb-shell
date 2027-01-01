@@ -80,6 +80,47 @@ assert.ok(exprs.filter(e => String(e).startsWith('pkg_has')).length > 0, 'catalo
 assert.strictEqual(exprs.filter((e, i) => exprs.indexOf(e) !== i).length, 0, 'guard expressions unique')
 
 const prelude = M.guardPrelude()
+const styles = M.childrenOf(base, 'settings.theme.transition')
+assert.deepStrictEqual(styles.map(s => s.segment), ['print', 'peel', 'bloom', 'auto'])
+assert.equal(base.items['panels.wallpaper'].open, 'wallpaper')
+assert.equal(base.items['panels.studio'].open, 'stickerStudio')
+assert.equal(base.items['panels.stickers'].open, 'stickerCollection')
+const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'wallpaper-style-'))
+try {
+  const cfg = path.join(tmp, 'config.json')
+  const env = { ...process.env, WEBB_SHELL_CONFIG: cfg }
+  const original = { other: 42, bar: { layout: { left: ['clock', 'wifi'] } } }
+  fs.writeFileSync(cfg, JSON.stringify(original))
+  const checks = styles.map(s => s.checked + ' && echo ' + s.segment).join('\n')
+  function checked() {
+    return execFileSync('bash', ['-c', prelude + checks + '\nbar_in clock && bar_in wifi'],
+      { env, encoding: 'utf8' }).trim()
+  }
+  const backing = M.childrenOf(base, 'settings.theme.backing')
+  assert.deepEqual(backing.map(s => s.segment), ['peeled', 'filled'])
+  function selectedBacking() {
+    const choices = backing.map(s => s.checked + ' && echo ' + s.segment).join('\n')
+    return execFileSync('bash', ['-c', prelude + choices + '\nbar_in clock && bar_in wifi'],
+      { env, encoding: 'utf8' }).trim()
+  }
+  assert.equal(selectedBacking(), 'peeled')
+  assert.equal(checked(), 'print')
+  for (const item of styles) {
+    execFileSync('bash', ['-c', item.action.replace('@shellDir@', path.resolve(__dirname, '..'))], { env })
+    assert.equal(checked(), item.segment)
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(cfg, 'utf8')),
+      { ...original, wallpaperTransition: item.segment })
+  }
+  for (const item of backing.slice().reverse()) {
+    execFileSync('bash', ['-c', item.action.replace('@shellDir@', path.resolve(__dirname, '..'))], { env })
+    assert.equal(selectedBacking(), item.segment)
+    assert.equal(checked(), 'auto')
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(cfg, 'utf8')),
+      { ...original, wallpaperTransition: 'auto', stickerBacking: item.segment })
+  }
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true })
+}
 const osRelease = fs.existsSync('/etc/os-release') ? fs.readFileSync('/etc/os-release', 'utf8') : ''
 const osId = (osRelease.match(/^ID=(.*)$/m) || [])[1]
 const osName = String(osId || '').replace(/^"|"$/g, '')

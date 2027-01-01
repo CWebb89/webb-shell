@@ -9,7 +9,8 @@ ShellRoot {
     id: root
 
     Bar {}
-    Background {}
+    Background { id: desktop; attachments: stickerBoard.entries }
+    StickerBoard { id: stickerBoard }
 
     // Windows that are not bar modules. They own a service (the notification
     // server, the polkit agent), are driven by the session rather than by a
@@ -21,6 +22,16 @@ ShellRoot {
     }
     PolkitPopup {}
     PrintOverlay {}
+
+    // A freeze owns its worker and input grab. Only placements outlive it.
+    Loader {
+        active: !Popups.lockOpen && (Popups.stickerStudioOpen || Popups.stickerCollectionOpen)
+        sourceComponent: StickerStudio {
+            board: stickerBoard
+            currentWallpaper: desktop.currentBackground
+            waitingForExit: !!menuPanel.item?.visible || !!wallpaperPanel.item?.visible
+        }
+    }
     VolumePopup {}
     ReminderPopup {}
     DimOverlay {}
@@ -94,7 +105,7 @@ ShellRoot {
         }
     }
 
-    ModulePopup { moduleId: "menu" }
+    ModulePopup { id: menuPanel; moduleId: "menu" }
     ModulePopup { moduleId: "find" }
     ModulePopup { moduleId: "notes" }
     ModulePopup { moduleId: "audio" }
@@ -106,18 +117,14 @@ ShellRoot {
     ModulePopup { moduleId: "clock" }
     ModulePopup { moduleId: "glance" }
     ModulePopup { moduleId: "notif" }
-    ModulePopup { moduleId: "wallpaper" }
+    ModulePopup { id: wallpaperPanel; moduleId: "wallpaper" }
     ModulePopup { moduleId: "scheme" }
     ModulePopup { moduleId: "settings" }
 
     IpcHandler {
         target: "print"
         function start(targetPath: string): void {
-            if (Popups.lockOpen)
-                return
-            Popups.closeAll()
-            Popups.printTarget = targetPath
-            Popups.printAnimRunning = true
+            Popups.startWallpaper(targetPath, false)
         }
     }
 
@@ -405,6 +412,18 @@ ShellRoot {
                 Popups.findQuery = query || ""
                 Popups.findOpen = true
             })
+        }
+    }
+
+    IpcHandler {
+        target: "stickers"
+        function toggle(): void {
+            if (!Popups.lockOpen && !Popups.printAnimRunning && !Popups.dmenuSelectionFile)
+                BarModules.toggle("stickerStudioOpen")
+        }
+        function album(): void {
+            if (!Popups.lockOpen && !Popups.printAnimRunning && !Popups.dmenuSelectionFile)
+                BarModules.toggle("stickerCollectionOpen")
         }
     }
 

@@ -14,6 +14,11 @@ assert.equal(K.filter(fallback.rows, 'Kitty', 'neovim').length, 0)
 assert.equal(K.filter(fallback.rows, '', '  Super + SHIFT + B  ')[0].label, 'Customize the bar')
 assert.equal(K.filter(fallback.rows, '', 'neovim harpoon pin')[0].keys, 'Space a')
 assert.equal(K.filter(fallback.rows, 'Hyprland', 'workspace 10').length, 2)
+assert.equal(K.filter(fallback.rows, 'Webb Shell', 'freeze screen')[0].keys, 'Super+S')
+assert.equal(K.filter(fallback.rows, 'Webb Shell', 'toggle sticker collection')[0].keys, 'Super+Alt+S')
+assert.equal(K.filter(fallback.rows, 'Stickers', 'open studio')[0].keys, 'Super+W then T')
+assert.equal(K.filter(fallback.rows, 'Stickers', 'open collection')[0].keys, 'Super+W then C')
+assert.equal(K.filter(fallback.rows, 'Shell panels', 'wallpaper contagion')[0].keys, '1 / 2 / 3 / 4')
 
 const current = K.build(reference, [
   {modmask: 64, key: '0'},

@@ -26,6 +26,21 @@ ln -s ffprobe "$d/no-encode/ffmpeg"
 [[ $(proxy 100x216) == "$src" ]]
 [[ $(proxy 0x0) == "$src" ]]
 
+# Still cards and video posters share a bounded format. Reopening a
+# prepared card must not start a decoder, even for unusual file names.
+still="$d/wide #1.png"
+ffmpeg -v error -i "$src" -frames:v 1 -threads 1 "$still"
+for input in "$src" "$still"; do
+    card=$(bash bin/wallpaper-thumb.sh "$input" card)
+    [[ -s $card ]]
+    [[ $(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 "$card") == 900,420 ]]
+    [[ $(PATH="$d/no-encode:$PATH" bash bin/wallpaper-thumb.sh "$input" card) == "$card" ]]
+    classic=$(bash bin/wallpaper-thumb.sh "$input" classic)
+    [[ $(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 "$classic") == 750,480 ]]
+    [[ $(PATH="$d/no-encode:$PATH" bash bin/wallpaper-thumb.sh "$input" classic) == "$classic" ]]
+    [[ ! -e $XDG_CACHE_HOME.called ]]
+done
+
 out=$(proxy 160x108)
 [[ $out != "$src" && -s $out ]]
 [[ $(playback 160x108) == "$out" ]]
